@@ -137,6 +137,10 @@ the parametric CadQuery source are in **[case/](case/README.md)**.
 
 ![Size comparison next to a light switch](docs/render-wall.jpg)
 
+All dimensions at a glance (four views, a section through the middle and an isometric view):
+
+[![Dimensioned drawing](docs/drawing-views.png)](docs/drawing-views.png)
+
 ## Good to know
 
 - The inverter serves **one Bluetooth master at a time**. Switch off Sunny Explorer or any

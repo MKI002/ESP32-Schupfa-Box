@@ -5,6 +5,8 @@ a honeycomb vent below it, the SMA antenna leaves on the right, USB-C at the bot
 The ESP32 board sits upside down (components towards the wall, pins towards the front)
 so the jumper wires reach the display.
 
+![Dimensioned drawing](../docs/drawing-views.png)
+
 ![Side section](../docs/section.png)
 
 | File | What |
@@ -12,6 +14,7 @@ so the jumper wires reach the display.
 | `stl/schupfa-box-body.stl` | body, already in print orientation (back wall on the bed) |
 | `stl/schupfa-box-front.stl` | front plate, already in print orientation (visible face on the bed) |
 | `src/schupfa_box.py` | parametric CadQuery source, all dimensions at the top |
+| `src/drawing.py` | generates the dimensioned drawing from the model |
 
 > **Status:** the case has not been test-printed yet. The dimensions come from data sheets
 > and the board clone may differ by a few tenths. Print the front plate first as a fit test.
@@ -62,3 +65,10 @@ python3 case/src/schupfa_box.py build/
 ```
 
 The script prints whether both solids are valid and writes the STL files to `build/`.
+
+After changing dimensions, regenerate the drawing (needs `matplotlib`; the dimension labels
+in `drawing.py` are written by hand, so update them too):
+
+```bash
+python3 case/src/drawing.py docs/drawing-views.png
+```
