@@ -8,7 +8,8 @@
 
 substitutions:
   name: esp32-schupfa-box
-  friendly_name: Schupfa Box
+  # Home Assistant builds the entity IDs from this name: sensor.esp32_schupfa_box_power, ...
+  friendly_name: ESP32 Schupfa Box
   # Display language: "en" or "de"
   language: "en"
   # Fallback hotspot (open, no password). Only up while no Wi-Fi is connected.

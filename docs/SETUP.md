@@ -86,7 +86,7 @@ Options at the top of `schupfa-box.yaml`:
 | Substitution | Meaning |
 | --- | --- |
 | `language` | `"en"` or `"de"`, switches every text on the display including the setup screen |
-| `name`, `friendly_name` | host name in the network (`esp32-schupfa-box`) and display name in Home Assistant (`Schupfa Box`) |
+| `name`, `friendly_name` | host name in the network (`esp32-schupfa-box`) and display name in Home Assistant (`ESP32 Schupfa Box`). Home Assistant builds the entity IDs from the display name: `sensor.esp32_schupfa_box_power` and so on |
 | `timezone` | for the clock and the PVOutput timestamps |
 | `bar_max_kw` | full scale of the power bar, about the peak power of your system |
 | `setup_ssid` | name of the setup hotspot |

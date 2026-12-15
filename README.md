@@ -144,7 +144,9 @@ The full walk-through with every command, the Windows specifics and the pitfalls
 
 ## Home Assistant
 
-The box shows up as one ESPHome device named *Schupfa Box* (`esp32-schupfa-box.local`).
+The box shows up as one ESPHome device named *ESP32 Schupfa Box* (`esp32-schupfa-box.local`).
+All entity IDs start with `esp32_schupfa_box_`, for example `sensor.esp32_schupfa_box_power`
+and `sensor.esp32_schupfa_box_energy_today`.
 
 | Kind | Entities |
 | --- | --- |
