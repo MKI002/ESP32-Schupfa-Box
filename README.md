@@ -121,13 +121,6 @@ strong at the inverter. The case then needs no antenna hole.
   <img src="docs/images/wiring.png" width="100%" alt="Wiring diagram: OLED GND to ESP32 GND, VCC to 3V3, SCL to GPIO22, SDA to GPIO21">
 </p>
 
-| OLED | ESP32 | Where on the DevKitC |
-| --- | --- | --- |
-| GND | GND | right row, 1st pin |
-| VCC | 3V3 | left row, 1st pin |
-| SCL | GPIO22 | right row, 3rd pin |
-| SDA | GPIO21 | right row, 6th pin |
-
 ## Quick start
 
 ```bash
