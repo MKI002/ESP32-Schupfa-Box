@@ -22,7 +22,7 @@
 
 ## Why this exists
 
-Our PV system, nicknamed *Schupfa*, runs on an **SMA Sunny Tripower TL** that was installed in 2013.
+Our PV system, nicknamed *Schupfa* (Bavarian for "shed"), runs on an **SMA Sunny Tripower TL** that was installed in 2013.
 Inverters of that generation come from a time before everything had Wi-Fi. Ours has no network
 connection at all: the only way to get live data out of it is SMA's own Bluetooth protocol.
 
