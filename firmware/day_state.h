@@ -157,4 +157,11 @@ class DayState {
   int morning_day_ = -1;
 };
 
+// The firmware's instance. ESPHome emits its globals before the includes,
+// so a DayState cannot be an ESPHome global; the YAML uses this instead.
+inline DayState &day() {
+  static DayState d;
+  return d;
+}
+
 }  // namespace schupfa

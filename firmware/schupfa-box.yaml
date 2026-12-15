@@ -15,15 +15,34 @@ substitutions:
   # Fallback hotspot (open, no password). Only up while no Wi-Fi is connected.
   setup_ssid: "Schupfa-Box Setup"
   timezone: "Europe/Berlin"
-  # Scale of the power bar in kW (about your peak power)
-  bar_max_kw: "7.0"
   touch_pin: GPIO4
   pvo_key: !secret pvoutput_api_key
   pvo_sid: !secret pvoutput_system_id
+  # Day state (see day_state.h): W above the night level that count as the first
+  # watts of the day, W below which the box watches for the end of the day, and
+  # how long the power has to stay low and flat before it says good night.
+  wake_watts: "10"
+  idle_watts: "60"
+  idle_minutes: "20"
 
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
+  includes:
+    - day_state.h
+    - day_arc.h
+  on_boot:
+    priority: -100
+    then:
+      # Day state (firmware/day_state.h): decides from the inverter data when the
+      # display is on and when "good morning" / "good night" play
+      - lambda: |-
+          schupfa::DayConfig c;
+          c.wake_w = ${wake_watts};
+          c.idle_w = ${idle_watts};
+          c.idle_hold_s = ${idle_minutes} * 60;
+          schupfa::day() = schupfa::DayState(c);
+          schupfa::day().set_morning_day(id(morning_day));
 
 external_components:
   - source:
@@ -100,6 +119,25 @@ image:
     type: binary
 
 globals:
+  # Day of the last "good morning", so a restart does not play it twice
+  - id: morning_day
+    type: int
+    restore_value: true
+    initial_value: '-1'
+  # Learned production day for the sun bow of the Live page (day_arc.h):
+  # minute of the first watts, minute production was over, day of the start
+  - id: arc_start
+    type: int
+    restore_value: true
+    initial_value: '-1'
+  - id: arc_end
+    type: int
+    restore_value: true
+    initial_value: '-1'
+  - id: arc_day
+    type: int
+    restore_value: true
+    initial_value: '-1'
   # Power history for the chart: 120 values, one every 3 min = 6 h (RAM only)
   - id: hist
     type: std::vector<float>
@@ -114,7 +152,7 @@ globals:
     type: bool
     initial_value: 'false'
 
-# SNTP so the clock (night fallback, PVOutput timestamps) works without HA
+# SNTP so the clock (day change, PVOutput timestamps) works without HA
 time:
   - platform: sntp
     id: sntp_time
@@ -129,16 +167,35 @@ interval:
           id(hist).push_back(p);
           if (id(hist).size() > 120) id(hist).erase(id(hist).begin());
 
-  # Display on/off: night rest (sun below horizon from HA, else 22:00-06:00),
-  # touch-only mode, demo and test frame always on.
+  # Day state and display on/off. With night rest on, the display follows the
+  # production (on with the first watts, off after "good night"). Demo, test
+  # frame, touch and the setup screen force it on.
   - interval: 1s
     then:
       - lambda: |-
           auto n = id(sntp_time).now();
-          bool night = id(sun).state == "below_horizon" ||
-                       (id(sun).state.empty() && n.is_valid() && (n.hour >= 22 || n.hour < 6));
-          bool forced = id(demo).state || id(test_frame).state || millis() < id(awake_until);
-          bool off = !forced && ((id(night_rest).state && night) || id(touch_only).state);
+          float p = id(p_ac).state;
+          schupfa::day().update((uint32_t) (esp_timer_get_time() / 1000000), id(bt).state == "Connected",
+                         isnan(p) ? NAN : p * 1000.0f, n.is_valid() ? n.year * 1000 + n.day_of_year : -1);
+          if (schupfa::day().morning_day() != id(morning_day)) id(morning_day) = schupfa::day().morning_day();
+          // Learn the production day for the sun bow
+          static schupfa::Phase prev = schupfa::Phase::BOOT;
+          const schupfa::Phase ph = schupfa::day().phase();
+          if (ph != prev && n.is_valid()) {
+            const int d = n.year * 1000 + n.day_of_year, m = n.hour * 60 + n.minute;
+            schupfa::DayArc a{id(arc_start), id(arc_end), id(arc_day)};
+            bool from_sleep = prev == schupfa::Phase::ASLEEP || prev == schupfa::Phase::BOOT;
+            if (from_sleep && (ph == schupfa::Phase::MORNING || ph == schupfa::Phase::AWAKE) && a.start_day != d)
+              a.on_first_watts(m, d);
+            if (ph == schupfa::Phase::EVENING) a.on_production_over(m, ${idle_minutes});
+            if (a.start_min != id(arc_start)) id(arc_start) = a.start_min;
+            if (a.end_min != id(arc_end)) id(arc_end) = a.end_min;
+            if (a.start_day != id(arc_day)) id(arc_day) = a.start_day;
+          }
+          prev = ph;
+          bool forced = id(demo).state || id(test_frame).state || millis() < id(awake_until) ||
+                        !wifi::global_wifi_component->is_connected();
+          bool off = !forced && (id(touch_only).state || (id(night_rest).state && !schupfa::day().display_on()));
           if (off && id(oled).is_on()) id(oled).turn_off();
           if (!off && !id(oled).is_on()) id(oled).turn_on();
 
@@ -151,8 +208,11 @@ interval:
           condition:
             lambda: |-
               auto n = id(sntp_time).now();
+              // Only while producing (or during "good night"), so the flat
+              // night value some inverters keep reporting is not uploaded
               return !std::string("${pvo_key}").empty() && !std::string("${pvo_sid}").empty() &&
                      n.is_valid() && id(bt).state == "Connected" &&
+                     (schupfa::day().producing() || schupfa::day().show_night()) &&
                      !isnan(id(p_ac).state) && !isnan(id(e_day).state);
           then:
             - http_request.post:
@@ -199,7 +259,8 @@ switch:
     restore_mode: ALWAYS_OFF
     entity_category: config
 
-  # Saves the OLED: display off while the sun is down (inverter sleeps anyway)
+  # Saves the OLED: display on only while the inverter produces (from the first
+  # watts of the day until "good night"). Off = display always on.
   - platform: template
     id: night_rest
     name: "Display night rest"
@@ -248,15 +309,36 @@ binary_sensor:
     lambda: return id(pvo_failed);
 
 text_sensor:
-  - platform: homeassistant
-    id: sun
-    entity_id: sun.sun
-    internal: true
+  - platform: template
+    name: "Day state"
+    entity_category: diagnostic
+    update_interval: 5s
+    lambda: |-
+      switch (schupfa::day().phase()) {
+        case schupfa::Phase::BOOT: return {"Boot"};
+        case schupfa::Phase::ASLEEP: return {"Asleep"};
+        case schupfa::Phase::MORNING: return {"Morning"};
+        case schupfa::Phase::AWAKE: return {"Awake"};
+        default: return {"Evening"};
+      }
   - platform: wifi_info
     ip_address:
       id: ip
 
 sensor:
+  # Position of the home, for the calculated sunrise/sunset of the sun bow
+  # until the box has learned its own production day
+  - platform: homeassistant
+    id: home_lat
+    entity_id: zone.home
+    attribute: latitude
+    internal: true
+  - platform: homeassistant
+    id: home_lon
+    entity_id: zone.home
+    attribute: longitude
+    internal: true
+
   - platform: wifi_signal
     id: rssi
     name: "WiFi signal"
@@ -345,11 +427,15 @@ display:
         return;
       }
 
-      const float PMAX = ${bar_max_kw};
       const bool dm = id(demo).state;
       const std::string bts = id(bt).state;
       const bool conn = dm || bts == "Connected";
-      const bool night = !dm && bts.rfind("Night", 0) == 0;
+      const schupfa::Phase dp = schupfa::day().phase();
+      const bool asleep = !dm && dp == schupfa::Phase::ASLEEP;
+      // Age of the current day phase in ms, for the two rare animations
+      static schupfa::Phase lp = schupfa::Phase::BOOT;
+      static uint32_t p0 = 0;
+      if (dp != lp) { lp = dp; p0 = t; }
       float P = id(p_ac).state, E = id(e_day).state;  // kW / kWh
       if (dm) { float s = sinf(t / 9000.0f); P = 3.6f + 2.9f * s; E = 12.4f + 0.3f * s; }
 
@@ -364,25 +450,53 @@ display:
         else { snprintf(b, n, "%s %.1f kWh", L("today", "heute"), e); dec(b); }
       };
 
-      // Live: spinning sun, power, energy today, bar with a moving shine
+      // Live: the sun on its bow through the production day, power inside the
+      // bow, energy of the day below the horizon
       auto live = [&](int ox) {
-        int cx = ox + 15, cy = 20;
-        it.filled_circle(cx, cy, 6);
-        float a0 = t / 900.0f, pl = 2.0f + 1.5f * sinf(t / 250.0f);
+        float f;
+        if (dm) f = fmodf(t / 20000.0f, 1.0f);
+        else {
+          auto n = id(sntp_time).now();
+          int rise = -1, set = -1;
+          if (n.is_valid() && !isnan(id(home_lat).state) && !isnan(id(home_lon).state))
+            schupfa::sun_minutes(n.day_of_year, id(home_lat).state, id(home_lon).state,
+                                 ESPTime::timezone_offset() / 3600.0f, rise, set);
+          schupfa::DayArc a{id(arc_start), id(arc_end), id(arc_day)};
+          f = a.progress(n.is_valid() ? n.hour * 60 + n.minute : 12 * 60, rise, set);
+        }
+        const float PI_F = 3.14159265f;
+        auto bx = [&](float deg, float r) { return ox + 64 + r * cosf(deg * PI_F / 180); };
+        auto by = [&](float deg, float r) { return 46 - r * 0.6667f * sinf(deg * PI_F / 180); };
+        const float cur = 180.0f * (1.0f - f);
+        // Passed part: closed 2 px line of connected segments
+        for (float d = 180; d > cur; d -= 3) {
+          float e = std::max(cur, d - 3);
+          it.line(bx(d, 60), by(d, 60), bx(e, 60), by(e, 60));
+          it.line(bx(d, 59), by(d, 59), bx(e, 59), by(e, 59));
+        }
+        // Rest of the day: one pixel every 6 degrees
+        for (int d = 0; d < cur; d += 6) it.draw_pixel_at(bx(d, 60), by(d, 60));
+        it.horizontal_line(ox, 47, 128);
+        int sx = bx(cur, 60), sy = by(cur, 60);
+        it.filled_circle(sx, sy, 8, COLOR_OFF);
+        it.filled_circle(sx, sy, 4);
         for (int k = 0; k < 8; k++) {
-          float a = a0 + k * 0.785398f;
-          it.line(cx + cosf(a) * 9, cy + sinf(a) * 9, cx + cosf(a) * (11 + pl), cy + sinf(a) * (11 + pl));
+          float an = t / 1500.0f + k * 0.785398f;
+          it.line(sx + cosf(an) * 6, sy + sinf(an) * 6, sx + cosf(an) * 8, sy + sinf(an) * 8);
         }
-        char b[24];
-        fmtP(b, sizeof b, P); it.print(ox + 34, 0, id(f_big), b);
-        fmtE(b, sizeof b, E); it.print(ox + 34, 27, id(f_small), b);
-        int w = isnan(P) ? 0 : (int) (std::min(P / PMAX, 1.0f) * 124);
-        it.rectangle(ox, 48, 128, 14);
-        it.filled_rectangle(ox + 2, 50, w, 10);
-        if (w > 6) {
-          int sx = (int) ((t / 12) % (w + 20)) - 10;
-          for (int i = 0; i < 4; i++) if (sx + i >= 0 && sx + i < w) it.vertical_line(ox + 2 + sx + i, 50, 10, COLOR_OFF);
-        }
+        char b[16];
+        if (isnan(P)) snprintf(b, sizeof b, "--");
+        else { snprintf(b, sizeof b, P < 10 ? "%.2f" : "%.1f", P); dec(b); }
+        int x1, y1, wn, wu, h;
+        it.get_text_bounds(0, 0, b, id(f_big), TextAlign::TOP_LEFT, &x1, &y1, &wn, &h);
+        it.get_text_bounds(0, 0, "kW", id(f_small), TextAlign::TOP_LEFT, &x1, &y1, &wu, &h);
+        int x0 = ox + 60 - (wn + 3 + wu) / 2;
+        it.print(x0, 41, id(f_big), TextAlign::BASELINE_LEFT, b);
+        it.print(x0 + wn + 3, 41, id(f_small), TextAlign::BASELINE_LEFT, "kW");
+        it.print(ox, 63, id(f_small), TextAlign::BASELINE_LEFT, L("today", "heute"));
+        if (isnan(E)) snprintf(b, sizeof b, "-- kWh");
+        else { snprintf(b, sizeof b, "%.1f kWh", E); dec(b); }
+        it.print(ox + 127, 63, id(f_small), TextAlign::BASELINE_RIGHT, b);
       };
 
       // Connecting: Bluetooth icon with radio waves
@@ -399,8 +513,45 @@ display:
         for (int i = 0; i < dots; i++) it.filled_circle(ox + 42 + i * 6, 44, 1);
       };
 
-      // Night: moon, twinkling stars, floating z
-      auto moon = [&](int ox) {
+      auto ease = [](float f) { f = std::max(0.0f, std::min(1.0f, f)); return f * f * (3 - 2 * f); };
+
+      // Good morning (5 min, first watts of the day): the sun rises over the
+      // horizon and grows its rays, the greeting appears, a boot bar fills;
+      // then the sun moves aside and the live watts come in.
+      auto morning = [&](int ox, uint32_t age) {
+        const float a = age;
+        const int HY = 46;
+        float rise = ease(a / 2500.0f), side = ease((a - 6000.0f) / 1000.0f);
+        int sx = ox + 64 - (int) (46 * side), sy = 62 - (int) (22 * rise);
+        it.filled_circle(sx, sy, 8);
+        float rl = 7.0f * ease((a - 1200.0f) / 2000.0f);
+        if (rl >= 1) for (int k = 0; k < 12; k++) {
+          float an = t / 1500.0f + k * 0.523599f;
+          it.line(sx + cosf(an) * 11, sy + sinf(an) * 11, sx + cosf(an) * (11 + rl), sy + sinf(an) * (11 + rl));
+        }
+        it.filled_rectangle(ox, HY + 1, 128, 64 - HY - 1, COLOR_OFF);  // ground hides the sun
+        if (age < 7000) it.horizontal_line(ox, HY, 128);
+        else for (int x = (t / 40) % 6; x < 128; x += 6) it.horizontal_line(ox + x, HY, 3);  // energy flowing
+        it.print(ox + 64, 0, id(f_mid), TextAlign::TOP_CENTER, L("Good morning", "Guten Morgen"));
+        int gw = (int) (128 * ease((a - 2200.0f) / 1200.0f));
+        it.filled_rectangle(ox + gw, 0, 128 - gw, 17, COLOR_OFF);
+        if (age >= 3400 && age < 6000) {
+          float pr = floorf(ease((a - 3400.0f) / 2400.0f) * 16) / 16;
+          it.rectangle(ox + 24, 52, 80, 8);
+          it.filled_rectangle(ox + 26, 54, (int) (76 * pr), 4);
+        }
+        if (age >= 7000) {
+          char b[24];
+          fmtP(b, sizeof b, P); it.print(ox + 44, 18, id(f_big), b);
+          fmtE(b, sizeof b, E); it.print(ox + 44, 50, id(f_small), b);
+          int pw = (int) (84 * ease((a - 7000.0f) / 600.0f));
+          it.filled_rectangle(ox + 44 + pw, 18, 84 - pw, 28, COLOR_OFF);
+          it.filled_rectangle(ox + 44 + pw, 48, 84 - pw, 16, COLOR_OFF);
+        }
+      };
+
+      // Night: moon, twinkling stars, floating z; with greeting = "good night"
+      auto moon = [&](int ox, bool greet) {
         it.filled_circle(ox + 18, 30, 12);
         it.filled_circle(ox + 24, 25, 11, COLOR_OFF);
         static const uint8_t S[10][2] = {{4,4},{36,10},{12,54},{40,44},{60,58},{122,4},{104,52},{30,60},{122,44},{76,50}};
@@ -412,7 +563,7 @@ display:
         }
         it.print(ox + 30, 22 - (int) ((t / 150) % 20), id(f_small), "z");
         char b[24];
-        it.print(ox + 48, 8, id(f_mid), L("Good night", "Gute Nacht"));
+        if (greet) it.print(ox + 48, 8, id(f_mid), L("Good night", "Gute Nacht"));
         fmtE(b, sizeof b, E); it.print(ox + 48, 30, id(f_small), b);
       };
 
@@ -458,15 +609,23 @@ display:
         if (conn && (t / 500) % 2) it.filled_circle(ox + 124, 57, 2);
       };
 
+      // The two rare animations take the whole screen for their 5 minutes
+      if (!dm && dp == schupfa::Phase::MORNING) { morning(0, t - p0); return; }
+      if (!dm && dp == schupfa::Phase::EVENING) { moon(0, true); return; }
+
       // Pages change every 7 s with a smooth slide
       const uint32_t PER = 7000, TR = 450;
-      const int np = dm ? 5 : 3;
+      const int np = dm ? 6 : 3;
       const uint32_t ph = t % (PER * np);
       const int pg = ph / PER;
       const uint32_t in = ph % PER;
       auto draw = [&](int p, int ox) {
-        if (dm) { switch (p) { case 0: live(ox); break; case 1: chart(ox); break; case 2: sys(ox); break; case 3: search(ox); break; default: moon(ox); } return; }
-        if (p == 0) { if (night) moon(ox); else if (conn) live(ox); else search(ox); }
+        if (dm) {
+          switch (p) { case 0: live(ox); break; case 1: chart(ox); break; case 2: sys(ox); break;
+                       case 3: search(ox); break; case 4: morning(ox, in); break; default: moon(ox, true); }
+          return;
+        }
+        if (p == 0) { if (asleep) moon(ox, false); else if (conn) live(ox); else search(ox); }
         else if (p == 1) chart(ox);
         else sys(ox);
       };

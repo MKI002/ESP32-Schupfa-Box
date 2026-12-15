@@ -103,8 +103,10 @@ class Display:
             if g is None: xx += g0[2]; continue
             min_x = g[3] if not has else min(min_x, xx + g[3]); xx += g[2]; has = True
         width = xx - min_x
-        if align == "tr": x = x - width - min_x
-        elif align == "c": x = x - (width + min_x) // 2; y = y - f["height"] // 2
+        if align in ("tr", "br"): x = x - width - min_x
+        elif align in ("c", "tc"): x = x - (width + min_x) // 2
+        if align == "c": y = y - f["height"] // 2
+        elif align in ("bl", "br"): y = y - f["baseline"]
         for ch in s:
             g = f["g"].get(ord(ch))
             if g is None: self.rect(x, y, g0[2], f["height"]); x += g0[2]; continue
@@ -115,6 +117,14 @@ class Display:
                     if data[off + bit // 8] & (0x80 >> (bit % 8)): self.pixel(x + ox + gx, y + oy + gy)
                     bit += 1
             x += adv
+
+    def width(self, font, s):
+        f = self.fonts[font]; xx, min_x, has = 0, 0, False
+        for ch in s:
+            g = f["g"].get(ord(ch))
+            if g is None: xx += next(iter(f["g"].values()))[2]; continue
+            min_x = g[3] if not has else min(min_x, xx + g[3]); xx += g[2]; has = True
+        return xx - min_x
 
     def png(self, scale):
         img = Image.new("1", (W, H)); img.putdata([255 if p else 0 for p in self.px])
@@ -138,11 +148,11 @@ def frame(d, t, st):
         d.text(0, 41, "f_small", L("2. Open 192.168.4.1", "2. 192.168.4.1 öffnen"))
         d.text(0, 52, "f_small", L("or USB: web.esphome.io", "o. USB: web.esphome.io"))
         return
-    PMAX = 7.0
     dm = st.get("demo", False)
     bts = st.get("bt", "Connected")
     conn = dm or bts == "Connected"
-    night = (not dm) and bts.startswith("Night")
+    phase = st.get("phase", "awake")  # boot, asleep, morning, awake, evening
+    asleep = (not dm) and phase == "asleep"
     P, E = st.get("P", float("nan")), st.get("E", float("nan"))
     if dm:
         s = sinf(t / 9000.0); P = 3.6 + 2.9 * s; E = 12.4 + 0.3 * s
@@ -154,21 +164,60 @@ def frame(d, t, st):
     def fmtE(e):
         return "%s -- kWh" % L("today", "heute") if math.isnan(e) else dec("%s %.1f kWh" % (L("today", "heute"), e))
 
+    def ease(f):
+        f = max(0.0, min(1.0, f)); return f * f * (3 - 2 * f)
+
     def live(ox):
-        cx, cy = ox + 15, 20
-        d.fcircle(cx, cy, 6)
-        a0, pl = t / 900.0, 2.0 + 1.5 * sinf(t / 250.0)
+        f = (t / 20000.0) % 1.0 if dm else st.get("arc", 0.62)
+        bx = lambda deg, r: ox + 64 + r * cosf(deg * math.pi / 180)
+        by = lambda deg, r: 46 - r * 0.6667 * sinf(deg * math.pi / 180)
+        cur = 180.0 * (1.0 - f)
+        dd = 180.0
+        while dd > cur:
+            e = max(cur, dd - 3)
+            d.line(bx(dd, 60), by(dd, 60), bx(e, 60), by(e, 60))
+            d.line(bx(dd, 59), by(dd, 59), bx(e, 59), by(e, 59))
+            dd -= 3
+        dd = 0
+        while dd < cur:
+            d.pixel(bx(dd, 60), by(dd, 60)); dd += 6
+        d.hline(ox, 47, 128)
+        sx, sy = int(bx(cur, 60)), int(by(cur, 60))
+        d.fcircle(sx, sy, 8, 0); d.fcircle(sx, sy, 4)
         for k in range(8):
-            a = a0 + k * 0.785398
-            d.line(cx + cosf(a) * 9, cy + sinf(a) * 9, cx + cosf(a) * (11 + pl), cy + sinf(a) * (11 + pl))
-        d.text(ox + 34, 0, "f_big", fmtP(P))
-        d.text(ox + 34, 27, "f_small", fmtE(E))
-        w = 0 if math.isnan(P) else int(min(P / PMAX, 1.0) * 124)
-        d.rect(ox, 48, 128, 14); d.frect(ox + 2, 50, w, 10)
-        if w > 6:
-            sx = int((t // 12) % (w + 20)) - 10
-            for i in range(4):
-                if 0 <= sx + i < w: d.vline(ox + 2 + sx + i, 50, 10, 0)
+            an = t / 1500.0 + k * 0.785398
+            d.line(sx + cosf(an) * 6, sy + sinf(an) * 6, sx + cosf(an) * 8, sy + sinf(an) * 8)
+        b = "--" if math.isnan(P) else dec(("%.2f" if P < 10 else "%.1f") % P)
+        wn, wu = d.width("f_big", b), d.width("f_small", "kW")
+        x0 = ox + 60 - (wn + 3 + wu) // 2
+        d.text(x0, 41, "f_big", b, "bl"); d.text(x0 + wn + 3, 41, "f_small", "kW", "bl")
+        d.text(ox, 63, "f_small", L("today", "heute"), "bl")
+        d.text(ox + 127, 63, "f_small", "-- kWh" if math.isnan(E) else dec("%.1f kWh" % E), "br")
+
+    def morning(ox, age):
+        a, HY = float(age), 46
+        rise, side = ease(a / 2500.0), ease((a - 6000.0) / 1000.0)
+        sx, sy = ox + 64 - int(46 * side), 62 - int(22 * rise)
+        d.fcircle(sx, sy, 8)
+        rl = 7.0 * ease((a - 1200.0) / 2000.0)
+        if rl >= 1:
+            for k in range(12):
+                an = t / 1500.0 + k * 0.523599
+                d.line(sx + cosf(an) * 11, sy + sinf(an) * 11, sx + cosf(an) * (11 + rl), sy + sinf(an) * (11 + rl))
+        d.frect(ox, HY + 1, 128, 64 - HY - 1, 0)
+        if age < 7000: d.hline(ox, HY, 128)
+        else:
+            for x in range((t // 40) % 6, 128, 6): d.hline(ox + x, HY, 3)
+        d.text(ox + 64, 0, "f_mid", L("Good morning", "Guten Morgen"), "tc")
+        gw = int(128 * ease((a - 2200.0) / 1200.0))
+        d.frect(ox + gw, 0, 128 - gw, 17, 0)
+        if 3400 <= age < 6000:
+            pr = math.floor(ease((a - 3400.0) / 2400.0) * 16) / 16
+            d.rect(ox + 24, 52, 80, 8); d.frect(ox + 26, 54, int(76 * pr), 4)
+        if age >= 7000:
+            d.text(ox + 44, 18, "f_big", fmtP(P)); d.text(ox + 44, 50, "f_small", fmtE(E))
+            pw = int(84 * ease((a - 7000.0) / 600.0))
+            d.frect(ox + 44 + pw, 18, 84 - pw, 28, 0); d.frect(ox + 44 + pw, 48, 84 - pw, 16, 0)
 
     def search(ox):
         cx, cy = ox + 16, 30
@@ -180,7 +229,7 @@ def frame(d, t, st):
         d.text(ox + 40, 24, "f_small", (bts or L("Starting", "Start"))[:14])
         for i in range((t // 400) % 4): d.fcircle(ox + 42 + i * 6, 44, 1)
 
-    def moon(ox):
+    def moon(ox, greet=True):
         d.fcircle(ox + 18, 30, 12); d.fcircle(ox + 24, 25, 11, 0)
         S = [(4,4),(36,10),(12,54),(40,44),(60,58),(122,4),(104,52),(30,60),(122,44),(76,50)]
         for i, (sx_, sy_) in enumerate(S):
@@ -190,7 +239,7 @@ def frame(d, t, st):
             if ph == 0:
                 for a, b in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)): d.pixel(a, b)
         d.text(ox + 30, 22 - (t // 150) % 20, "f_small", "z")
-        d.text(ox + 48, 8, "f_mid", L("Good night", "Gute Nacht"))
+        if greet: d.text(ox + 48, 8, "f_mid", L("Good night", "Gute Nacht"))
         d.text(ox + 48, 30, "f_small", fmtE(E))
 
     def chart(ox):
@@ -232,16 +281,19 @@ def frame(d, t, st):
         d.text(ox + 20, 51, "f_small", ("Connected" if dm else (bts or "-"))[:16])
         if conn and (t // 500) % 2: d.fcircle(ox + 124, 57, 2)
 
+    if "page" in st:  # render one page without rotation
+        {"live": live, "search": search, "night": moon, "moon": lambda ox: moon(ox, False), "chart": chart,
+         "system": sysp, "morning": lambda ox: morning(ox, t)}[st["page"]](0); return
+    if not dm and phase == "morning": morning(0, t); return
+    if not dm and phase == "evening": moon(0, True); return
     PER, TR = 7000, 450
-    np_ = 5 if dm else 3
+    np_ = 6 if dm else 3
     ph = t % (PER * np_)
     pg, inn = ph // PER, ph % PER
-    if "page" in st:  # render one page without rotation
-        {"live": live, "search": search, "night": moon, "chart": chart, "system": sysp}[st["page"]](0); return
     def draw(p, ox):
         if dm:
-            [live, chart, sysp, search, moon][min(p, 4)](ox); return
-        if p == 0: (moon if night else live if conn else search)(ox)
+            [live, chart, sysp, search, lambda o: morning(o, inn), moon][min(p, 5)](ox); return
+        if p == 0: (lambda o: moon(o, False)) (ox) if asleep else (live if conn else search)(ox)
         elif p == 1: chart(ox)
         else: sysp(ox)
     if inn > PER - TR:
@@ -272,12 +324,13 @@ if __name__ == "__main__":
     base = {"P": 4.82, "E": 18.4, "bt": "Connected", "hist": day_history()}
     pngs = {
         "page-live.png": (1800, dict(base, page="live")),
-        "page-live-low-power.png": (1800, dict(base, P=0.64, E=2.1, page="live")),
+        "page-live-low-power.png": (1800, dict(base, P=0.64, E=2.1, arc=0.12, page="live")),
         "page-history.png": (1200, dict(base, page="chart")),
         "page-history-collecting.png": (1200, dict(base, hist=[], page="chart")),
         "page-system.png": (1000, dict(base, page="system")),
         "page-searching-sma.png": (700, dict(base, bt="Connecting", page="search")),
-        "page-night.png": (600, dict(base, bt="Nighttime", page="night")),
+        "page-night.png": (600, dict(base, bt="Night mode", page="night")),
+        "page-good-morning.png": (9000, dict(base, P=0.18, E=0.1, page="morning")),
         "setup-wifi-en.png": (0, dict(wifi=False)),
         "setup-wifi-de.png": (0, dict(wifi=False, lang="de")),
         "test-frame.png": (0, dict(test_frame=True)),
@@ -288,6 +341,8 @@ if __name__ == "__main__":
     gif(fonts, images, out / "anim-history.gif", dict(base, demo=True, page="chart"), 0, 4000)
     gif(fonts, images, out / "anim-system.gif", dict(base, page="system"), 0, 3000)
     gif(fonts, images, out / "anim-searching-sma.gif", dict(base, bt="Connecting", page="search"), 0, 4000)
-    gif(fonts, images, out / "anim-night.gif", dict(base, bt="Nighttime", page="night"), 0, 5200)
+    gif(fonts, images, out / "anim-night.gif", dict(base, bt="Night mode", page="night"), 0, 5200)
+    # Good morning: rise, greeting, boot bar, then the first watts (10 s)
+    gif(fonts, images, out / "anim-good-morning.gif", dict(base, P=0.18, E=0.1, page="morning"), 0, 10000)
     # Full rotation: live -> history -> system -> live, slides included (21 s)
     gif(fonts, images, out / "anim-page-rotation.gif", base, 0, 21000, step=80)
