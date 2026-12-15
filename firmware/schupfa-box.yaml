@@ -1,0 +1,478 @@
+# Schupfa Box: ESP32 + 0.96" SSD1306 OLED that reads an SMA inverter
+# (Sunny Boy / Sunny Tripower with Bluetooth) and reports to Home Assistant,
+# optionally also straight to PVOutput.org.
+#
+# Hardware: ESP32 DevKitC (ESP32-WROOM-32 / -32U), SSD1306 128x64 I2C OLED.
+#   OLED VCC -> 3V3, GND -> GND, SDA -> GPIO21, SCL -> GPIO22
+#   Optional touch wake: a bare wire / metal screw on GPIO4.
+
+substitutions:
+  name: schupfa-box
+  friendly_name: Schupfa Box
+  # Display language: "en" or "de"
+  language: "en"
+  # Fallback hotspot (open, no password). Only up while no Wi-Fi is connected.
+  setup_ssid: "Schupfa-Box Setup"
+  timezone: "Europe/Berlin"
+  # Scale of the power bar in kW (about your peak power)
+  bar_max_kw: "7.0"
+  touch_pin: GPIO4
+  pvo_key: !secret pvoutput_api_key
+  pvo_sid: !secret pvoutput_system_id
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/keerekeerweere/esphome_smabluetooth
+      ref: 14f2a44ae06ce4e9bfa76b9ecd53f91f16c86fc4
+    components: [smabluetooth_solar]
+
+esp32:
+  board: esp32dev
+  framework:
+    # The SMA component needs Classic Bluetooth, which needs ESP-IDF
+    type: esp-idf
+
+logger:
+  level: INFO
+
+# No key here: Home Assistant provisions the encryption key when you adopt
+# the device (ESPHome 2025.x+). Add "key: !secret api_key" to pin your own.
+api:
+  encryption: {}
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# No credentials here on purpose: on first boot the box opens the open hotspot
+# "${setup_ssid}"; join it with a phone, the setup page opens by itself
+# (or browse to 192.168.4.1). Over USB, https://web.esphome.io works too.
+# The box remembers the network. The hotspot comes back only if the saved
+# network is unreachable for one minute.
+wifi:
+  # networks:
+  #   - ssid: !secret wifi_ssid
+  #     password: !secret wifi_password
+  ap:
+    ssid: "${setup_ssid}"
+
+captive_portal:
+improv_serial:
+
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+  frequency: 400kHz
+
+font:
+  - file: "gfonts://Roboto@700"
+    id: f_big
+    size: 22
+    glyphsets: [GF_Latin_Kernel]
+    glyphs: "äöüÄÖÜß"
+  - file: "gfonts://Roboto@700"
+    id: f_mid
+    size: 14
+    glyphsets: [GF_Latin_Kernel]
+    glyphs: "äöüÄÖÜß"
+  - file: "gfonts://Roboto"
+    id: f_small
+    size: 11
+    glyphsets: [GF_Latin_Kernel]
+    glyphs: "äöüÄÖÜß"
+
+image:
+  - file: mdi:home-assistant
+    id: i_ha
+    resize: 30x30
+    type: binary
+  - file: mdi:bluetooth
+    id: i_bt
+    resize: 12x12
+    type: binary
+
+globals:
+  # Power history for the chart: 120 values, one every 3 min = 6 h (RAM only)
+  - id: hist
+    type: std::vector<float>
+  # Display stays on until this millis() value after a touch
+  - id: awake_until
+    type: uint32_t
+    initial_value: '0'
+  - id: pvo_last
+    type: uint32_t
+    initial_value: '0'
+  - id: pvo_failed
+    type: bool
+    initial_value: 'false'
+
+# SNTP so the clock (night fallback, PVOutput timestamps) works without HA
+time:
+  - platform: sntp
+    id: sntp_time
+    timezone: ${timezone}
+
+interval:
+  - interval: 3min
+    then:
+      - lambda: |-
+          float p = id(p_ac).state;
+          if (isnan(p)) p = 0;
+          id(hist).push_back(p);
+          if (id(hist).size() > 120) id(hist).erase(id(hist).begin());
+
+  # Display on/off: night rest (sun below horizon from HA, else 22:00-06:00),
+  # touch-only mode, demo and test frame always on.
+  - interval: 1s
+    then:
+      - lambda: |-
+          auto n = id(sntp_time).now();
+          bool night = id(sun).state == "below_horizon" ||
+                       (id(sun).state.empty() && n.is_valid() && (n.hour >= 22 || n.hour < 6));
+          bool forced = id(demo).state || id(test_frame).state || millis() < id(awake_until);
+          bool off = !forced && ((id(night_rest).state && night) || id(touch_only).state);
+          if (off && id(oled).is_on()) id(oled).turn_off();
+          if (!off && !id(oled).is_on()) id(oled).turn_on();
+
+  # PVOutput upload every 5 min (limit is 60 requests/hour). Skipped when no
+  # key is set, the inverter is not connected or values are invalid.
+  # A failed upload is simply retried at the next cycle.
+  - interval: 5min
+    then:
+      - if:
+          condition:
+            lambda: |-
+              auto n = id(sntp_time).now();
+              return !std::string("${pvo_key}").empty() && !std::string("${pvo_sid}").empty() &&
+                     n.is_valid() && id(bt).state == "Connected" &&
+                     !isnan(id(p_ac).state) && !isnan(id(e_day).state);
+          then:
+            - http_request.post:
+                url: https://pvoutput.org/service/r2/addstatus.jsp
+                request_headers:
+                  X-Pvoutput-Apikey: "${pvo_key}"
+                  X-Pvoutput-SystemId: "${pvo_sid}"
+                  Content-Type: application/x-www-form-urlencoded
+                body: !lambda |-
+                  auto n = id(sntp_time).now();
+                  char b[96];
+                  // v1 = energy today (Wh), v2 = power (W), v6 = voltage (V)
+                  int len = snprintf(b, sizeof b, "d=%04d%02d%02d&t=%02d:%02d&v1=%.0f&v2=%.0f",
+                                     n.year, n.month, n.day_of_month, n.hour, n.minute,
+                                     id(e_day).state * 1000.0f, id(p_ac).state * 1000.0f);
+                  if (!isnan(id(u_l1).state)) snprintf(b + len, sizeof b - len, "&v6=%.1f", id(u_l1).state);
+                  return std::string(b);
+                on_response:
+                  then:
+                    - lambda: |-
+                        bool ok = response->status_code == 200;
+                        id(pvo_failed) = !ok;
+                        if (ok) id(pvo_last) = id(sntp_time).now().timestamp;
+                        else ESP_LOGW("pvoutput", "Upload failed, HTTP %d", response->status_code);
+                        id(pvo_last_upload).update();
+                        id(pvo_problem).publish_state(!ok);
+                on_error:
+                  then:
+                    - lambda: |-
+                        ESP_LOGW("pvoutput", "Upload failed (no connection)");
+                        id(pvo_failed) = true;
+                        id(pvo_problem).publish_state(true);
+
+http_request:
+  timeout: 10s
+  verify_ssl: true
+
+switch:
+  # Cycles through all pages with sample values (works at night too)
+  - platform: template
+    id: demo
+    name: "Display demo"
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    entity_category: config
+
+  # Saves the OLED: display off while the sun is down (inverter sleeps anyway)
+  - platform: template
+    id: night_rest
+    name: "Display night rest"
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: config
+
+  # 1-px border around the full 128x64 area plus a centre cross,
+  # for aligning the case window
+  - platform: template
+    id: test_frame
+    name: "Display test frame"
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    entity_category: config
+
+  # Display stays off and wakes for 60 s when the touch pin is touched.
+  # Needs a wire/screw on ${touch_pin}; leave off otherwise.
+  - platform: template
+    id: touch_only
+    name: "Display only on touch"
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    entity_category: config
+
+esp32_touch:
+  setup_mode: false
+
+binary_sensor:
+  - platform: esp32_touch
+    id: touch
+    name: "Touch"
+    pin: ${touch_pin}
+    # ponytail: rough threshold; enable setup_mode above, read the raw value
+    # with and without touching, then pick a value in between
+    threshold: 400
+    on_press:
+      - lambda: |-
+          if (id(touch_only).state) id(awake_until) = millis() + 60000;
+
+  - platform: template
+    id: pvo_problem
+    name: "PVOutput upload failed"
+    device_class: problem
+    entity_category: diagnostic
+    lambda: return id(pvo_failed);
+
+text_sensor:
+  - platform: homeassistant
+    id: sun
+    entity_id: sun.sun
+    internal: true
+  - platform: wifi_info
+    ip_address:
+      id: ip
+
+sensor:
+  - platform: wifi_signal
+    id: rssi
+    name: "WiFi signal"
+    update_interval: 60s
+
+  - platform: template
+    id: pvo_last_upload
+    name: "PVOutput last upload"
+    device_class: timestamp
+    entity_category: diagnostic
+    update_interval: never
+    lambda: |-
+      if (id(pvo_last) == 0) return NAN;
+      return (float) id(pvo_last);
+    accuracy_decimals: 0
+
+  - platform: smabluetooth_solar
+    id: sma_inverter
+    update_interval: 10s
+    sma_inverter_bluetooth_mac: !secret sma_mac
+    sma_inverter_password: !secret sma_password
+    sma_inverter_delay_values: 800ms
+    total_ac_power:
+      id: p_ac
+      name: "Power"
+    energy_production_day:
+      id: e_day
+      name: "Energy today"
+    total_energy_production:
+      name: "Energy total"
+    inverter_status:
+      id: st
+      name: "Status"
+    bluetooth_connection_status:
+      id: bt
+      name: "Bluetooth"
+    phase_a:
+      voltage: {id: u_l1, name: "Voltage L1"}
+      current: {name: "Current L1"}
+      active_power: {name: "Power L1"}
+    phase_b:
+      voltage: {name: "Voltage L2"}
+      current: {name: "Current L2"}
+      active_power: {name: "Power L2"}
+    phase_c:
+      voltage: {name: "Voltage L3"}
+      current: {name: "Current L3"}
+      active_power: {name: "Power L3"}
+    pv1:
+      voltage: {name: "PV1 voltage"}
+      current: {name: "PV1 current"}
+      active_power: {name: "PV1 power"}
+    pv2:
+      voltage: {name: "PV2 voltage"}
+      current: {name: "PV2 current"}
+      active_power: {name: "PV2 power"}
+
+display:
+  - platform: ssd1306_i2c
+    id: oled
+    model: "SSD1306 128x64"
+    # Low contrast keeps the OLED alive much longer
+    contrast: 25%
+    address: 0x3C
+    update_interval: 80ms
+    lambda: |-
+      const uint32_t t = millis();
+      const bool DE = std::string("${language}") == "de";
+      auto L = [&](const char *en, const char *de) { return DE ? de : en; };
+
+      // Test frame for aligning the case window
+      if (id(test_frame).state) {
+        it.rectangle(0, 0, 128, 64);
+        it.horizontal_line(54, 32, 20);
+        it.vertical_line(64, 22, 20);
+        return;
+      }
+
+      // No Wi-Fi: setup steps
+      if (!wifi::global_wifi_component->is_connected()) {
+        it.print(0, 0, id(f_mid), L("Setup", "Einrichtung"));
+        it.print(0, 17, id(f_small), L("1. Join WiFi:", "1. WLAN verbinden:"));
+        it.print(8, 29, id(f_small), "${setup_ssid}");
+        it.print(0, 41, id(f_small), L("2. Open 192.168.4.1", "2. 192.168.4.1 öffnen"));
+        it.print(0, 52, id(f_small), L("or USB: web.esphome.io", "o. USB: web.esphome.io"));
+        return;
+      }
+
+      const float PMAX = ${bar_max_kw};
+      const bool dm = id(demo).state;
+      const std::string bts = id(bt).state;
+      const bool conn = dm || bts == "Connected";
+      const bool night = !dm && bts.rfind("Night", 0) == 0;
+      float P = id(p_ac).state, E = id(e_day).state;  // kW / kWh
+      if (dm) { float s = sinf(t / 9000.0f); P = 3.6f + 2.9f * s; E = 12.4f + 0.3f * s; }
+
+      auto dec = [&](char *b) { if (DE) for (char *c = b; *c; c++) if (*c == '.') *c = ','; };
+      auto fmtP = [&](char *b, size_t n, float p) {
+        if (isnan(p)) snprintf(b, n, "-- W");
+        else if (p < 1.0f) snprintf(b, n, "%.0f W", p * 1000.0f);
+        else { snprintf(b, n, "%.2f kW", p); dec(b); }
+      };
+      auto fmtE = [&](char *b, size_t n, float e) {
+        if (isnan(e)) snprintf(b, n, "%s -- kWh", L("today", "heute"));
+        else { snprintf(b, n, "%s %.1f kWh", L("today", "heute"), e); dec(b); }
+      };
+
+      // Live: spinning sun, power, energy today, bar with a moving shine
+      auto live = [&](int ox) {
+        int cx = ox + 15, cy = 20;
+        it.filled_circle(cx, cy, 6);
+        float a0 = t / 900.0f, pl = 2.0f + 1.5f * sinf(t / 250.0f);
+        for (int k = 0; k < 8; k++) {
+          float a = a0 + k * 0.785398f;
+          it.line(cx + cosf(a) * 9, cy + sinf(a) * 9, cx + cosf(a) * (11 + pl), cy + sinf(a) * (11 + pl));
+        }
+        char b[24];
+        fmtP(b, sizeof b, P); it.print(ox + 34, 0, id(f_big), b);
+        fmtE(b, sizeof b, E); it.print(ox + 34, 27, id(f_small), b);
+        int w = isnan(P) ? 0 : (int) (std::min(P / PMAX, 1.0f) * 124);
+        it.rectangle(ox, 48, 128, 14);
+        it.filled_rectangle(ox + 2, 50, w, 10);
+        if (w > 6) {
+          int sx = (int) ((t / 12) % (w + 20)) - 10;
+          for (int i = 0; i < 4; i++) if (sx + i >= 0 && sx + i < w) it.vertical_line(ox + 2 + sx + i, 50, 10, COLOR_OFF);
+        }
+      };
+
+      // Connecting: Bluetooth icon with radio waves
+      auto search = [&](int ox) {
+        int cx = ox + 16, cy = 30;
+        for (int k = 0; k < 2; k++) {
+          int r = (int) (((t / 35) + k * 14) % 28);
+          if (r > 7) it.circle(cx, cy, r);
+        }
+        it.image(cx - 6, cy - 6, id(i_bt));
+        it.print(ox + 40, 4, id(f_mid), L("Finding SMA", "Suche SMA"));
+        it.printf(ox + 40, 24, id(f_small), "%.14s", bts.empty() ? L("Starting", "Start") : bts.c_str());
+        int dots = (t / 400) % 4;
+        for (int i = 0; i < dots; i++) it.filled_circle(ox + 42 + i * 6, 44, 1);
+      };
+
+      // Night: moon, twinkling stars, floating z
+      auto moon = [&](int ox) {
+        it.filled_circle(ox + 18, 30, 12);
+        it.filled_circle(ox + 24, 25, 11, COLOR_OFF);
+        static const uint8_t S[10][2] = {{4,4},{36,10},{12,54},{40,44},{60,58},{122,4},{104,52},{30,60},{122,44},{76,50}};
+        for (int i = 0; i < 10; i++) {
+          int ph = (int) (((t / 200) + i * 7) % 13);
+          int x = ox + S[i][0], y = S[i][1];
+          if (ph < 9) it.draw_pixel_at(x, y);
+          if (ph == 0) { it.draw_pixel_at(x - 1, y); it.draw_pixel_at(x + 1, y); it.draw_pixel_at(x, y - 1); it.draw_pixel_at(x, y + 1); }
+        }
+        it.print(ox + 30, 22 - (int) ((t / 150) % 20), id(f_small), "z");
+        char b[24];
+        it.print(ox + 48, 8, id(f_mid), L("Good night", "Gute Nacht"));
+        fmtE(b, sizeof b, E); it.print(ox + 48, 30, id(f_small), b);
+      };
+
+      // Chart: power of the last 6 h as dithered area with a line
+      auto chart = [&](int ox) {
+        float buf[120]; int n = 0;
+        if (dm) for (int i = 0; i < 120; i++) { float x = i / 119.0f; buf[n++] = std::max(0.0f, 6.2f * sinf(3.14159f * x) + 0.5f * sinf(x * 40 + t / 700.0f)); }
+        else for (float v : id(hist)) buf[n++] = v;
+        float mx = 0.5f; for (int i = 0; i < n; i++) mx = std::max(mx, buf[i]);
+        char b[24]; snprintf(b, sizeof b, "max %.1f kW", mx); dec(b);
+        it.print(ox, 0, id(f_small), L("Last 6 h", "Verlauf 6 h"));
+        it.print(ox + 127, 0, id(f_small), TextAlign::TOP_RIGHT, b);
+        it.horizontal_line(ox, 63, 128);
+        if (n < 2) { it.print(ox + 64, 36, id(f_small), TextAlign::CENTER, L("collecting data ...", "sammle Daten ...")); return; }
+        const int y0 = 63, h = 46, x0 = ox + 128 - n;
+        int py = -1;
+        for (int i = 0; i < n; i++) {
+          int y = y0 - (int) (buf[i] / mx * h);
+          for (int yy = y + 1; yy < y0; yy++) if (((x0 + i) + yy) % 2 == 0) it.draw_pixel_at(x0 + i, yy);
+          if (py >= 0) it.line(x0 + i - 1, py, x0 + i, y); else it.draw_pixel_at(x0 + i, y);
+          py = y;
+        }
+        if ((t / 400) % 2) it.filled_circle(x0 + n - 1, py, 2);
+      };
+
+      // System: Home Assistant, Wi-Fi, Bluetooth
+      auto sys = [&](int ox) {
+        it.image(ox, 0, id(i_ha));
+        bool ha = api::global_api_server != nullptr && api::global_api_server->is_connected();
+        it.print(ox + 34, 0, id(f_small), "Home Assistant");
+        it.print(ox + 34, 12, id(f_small), ha ? L("connected", "verbunden") : L("disconnected", "getrennt"));
+        it.print(ox + 34, 23, id(f_small), id(ip).state.c_str());
+        float r = id(rssi).state;
+        int bars = isnan(r) ? 0 : r > -55 ? 4 : r > -65 ? 3 : r > -75 ? 2 : 1;
+        for (int i = 0; i < 4; i++) {
+          int bh = 3 + i * 3, bx = ox + i * 4, by = 47 - bh;
+          if (i < bars) it.filled_rectangle(bx, by, 3, bh); else it.rectangle(bx, by, 3, bh);
+        }
+        if (isnan(r)) it.print(ox + 20, 36, id(f_small), L("WiFi", "WLAN"));
+        else it.printf(ox + 20, 36, id(f_small), "%s %.0f dBm", L("WiFi", "WLAN"), r);
+        it.image(ox, 51, id(i_bt));
+        it.printf(ox + 20, 51, id(f_small), "%.16s", dm ? "Connected" : (bts.empty() ? "-" : bts.c_str()));
+        if (conn && (t / 500) % 2) it.filled_circle(ox + 124, 57, 2);
+      };
+
+      // Pages change every 7 s with a smooth slide
+      const uint32_t PER = 7000, TR = 450;
+      const int np = dm ? 5 : 3;
+      const uint32_t ph = t % (PER * np);
+      const int pg = ph / PER;
+      const uint32_t in = ph % PER;
+      auto draw = [&](int p, int ox) {
+        if (dm) { switch (p) { case 0: live(ox); break; case 1: chart(ox); break; case 2: sys(ox); break; case 3: search(ox); break; default: moon(ox); } return; }
+        if (p == 0) { if (night) moon(ox); else if (conn) live(ox); else search(ox); }
+        else if (p == 1) chart(ox);
+        else sys(ox);
+      };
+      if (in > PER - TR) {
+        float f = (in - (PER - TR)) / (float) TR;
+        f = f * f * (3 - 2 * f);
+        int dx = (int) (f * 128);
+        draw(pg, -dx);
+        draw((pg + 1) % np, 128 - dx);
+      } else {
+        draw(pg, 0);
+      }
