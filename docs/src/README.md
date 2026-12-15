@@ -8,7 +8,7 @@ follow the hardware when it changes.
 | `wiring.py` | `docs/images/wiring.png` (via `svg2png.js`) | Python 3 |
 | `parts.py` | `docs/images/parts/*.png`, reuses the board and display from `wiring.py` | Python 3 |
 | `architecture.py` | `docs/images/architecture.svg` (animated) | Python 3 |
-| `banner.py` | `docs/images/banner.webp` | Pillow, a render with transparent background |
+| `banner.py` | `docs/images/banner.webp`, and with the extra argument `social` the GitHub social preview `docs/images/social-preview.png` | Pillow, a render with transparent background |
 | `display_tiles.py` | `docs/images/display/*` from the raw frames in `docs/display/` | Pillow |
 | `render_scene.py` | the renders and the frames of the exploded animation | Blender as Python module (`pip install bpy`) |
 | `render_post.py` | glow, vignette and JPEG export for a render | Pillow, NumPy |
