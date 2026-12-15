@@ -7,7 +7,7 @@
 #   Optional touch wake: a bare wire / metal screw on GPIO4.
 
 substitutions:
-  name: schupfa-box
+  name: esp32-schupfa-box
   friendly_name: Schupfa Box
   # Display language: "en" or "de"
   language: "en"

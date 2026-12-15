@@ -1,13 +1,15 @@
 # Case
 
+[← back to the overview](../README.md)
+
 Wall-mounted two-part case, 36 x 95 x 32 mm. The OLED sits behind a window at the top,
 a honeycomb vent below it, the SMA antenna leaves on the right, USB-C at the bottom.
 The ESP32 board sits upside down (components towards the wall, pins towards the front)
 so the jumper wires reach the display.
 
-![Dimensioned drawing](../docs/drawing-views.png)
+![Exploded view: screws, front plate, OLED, ESP32 board, body and antenna](../docs/images/render-exploded.jpg)
 
-![Side section](../docs/section.png)
+[![Dimensioned drawing](../docs/images/drawing.png)](../docs/images/drawing.png)
 
 | File | What |
 | --- | --- |
@@ -16,8 +18,8 @@ so the jumper wires reach the display.
 | `src/schupfa_box.py` | parametric CadQuery source, all dimensions at the top |
 | `src/drawing.py` | generates the dimensioned drawing from the model |
 
-> **Status:** the case has not been test-printed yet. The dimensions come from data sheets
-> and the board clone may differ by a few tenths. Print the front plate first as a fit test.
+> **Tip:** board clones differ by a few tenths of a millimetre. Print the front plate first,
+> it takes 40 minutes and shows right away whether the display and the screws fit.
 
 ## Print settings
 
@@ -46,14 +48,16 @@ Roughly 40 minutes for the front and 2.5 hours for the body, about 35 g of filam
 
 ## Assembly
 
+![Case opened: OLED on the front plate, ESP32 in the body, four jumper wires](../docs/images/render-open.jpg)
+
 1. Press the four M3 nuts into the hexagonal traps in the corner posts of the body.
 2. Screw the body to the wall through the two holes near the top.
 3. Mount the OLED on the front plate with the M2 screws, glass towards the window. The four
    solder joints of the pin header go into the small pocket above the window.
 4. Push the SMA bulkhead of the antenna pigtail through the hole on the right and tighten its nut.
-   Click the small IPEX end onto the ESP32 module.
-5. Slide the ESP32 board in from the front, USB-C down, metal can towards the wall, between the
-   lower and upper stops. A strip of thin double-sided foam tape behind the metal can keeps it in place.
+   Click the small U.FL (IPEX) end onto the ESP32 module.
+5. Slide the ESP32 board in from the front, USB-C down, RF shield towards the wall, between the
+   lower and upper stops. A strip of thin double-sided foam tape behind the shield keeps it in place.
 6. Plug in the four jumper wires (see the wiring diagram in the main README).
 7. Close the front with the four M3 x 12 screws and screw on the antenna.
 
@@ -70,5 +74,5 @@ After changing dimensions, regenerate the drawing (needs `matplotlib`; the dimen
 in `drawing.py` are written by hand, so update them too):
 
 ```bash
-python3 case/src/drawing.py docs/drawing-views.png
+python3 case/src/drawing.py docs/images/drawing.png
 ```

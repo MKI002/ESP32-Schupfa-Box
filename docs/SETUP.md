@@ -1,5 +1,7 @@
 # Setup guide
 
+[← back to the overview](../README.md)
+
 From a bag of parts to live values in Home Assistant. Commands are shown for Windows
 (as used for this build) with the Linux / macOS form next to them where it differs.
 
@@ -17,20 +19,22 @@ From a bag of parts to live values in Home Assistant. Commands are shown for Win
 
 ## 1. Wire the display
 
-Unplug USB while wiring. Four female-female jumper wires:
+Unplug USB while wiring. Four female-to-female jumper wires, no soldering.
 
-| OLED | ESP32 |
-| --- | --- |
-| GND | GND |
-| VCC | 3V3 (not 5V) |
-| SCL | GPIO22 |
-| SDA | GPIO21 |
+![Wiring diagram](images/wiring.png)
 
-![Wiring](wiring.png)
+| OLED | ESP32 | Where on the DevKitC |
+| --- | --- | --- |
+| GND | GND | right row, 1st pin |
+| VCC | 3V3, never 5V | left row, 1st pin |
+| SCL | GPIO22 | right row, 3rd pin |
+| SDA | GPIO21 | right row, 6th pin |
 
-Go by the labels printed next to the pins, the pin order differs between board clones.
-If you use the external antenna, click the small IPEX end of the pigtail onto the socket
-on the ESP32 module and screw the antenna onto the SMA end.
+Go by the labels printed next to the pins. Clone boards print them as `22`, `G22`, `IO22` or `D22`,
+and some OLED modules swap GND and VCC.
+
+For the external antenna, click the small U.FL (IPEX) end of the pigtail onto the socket on the
+ESP32 module and screw the antenna onto the SMA end. Never run the board without an antenna attached.
 
 ## 2. Install the tools
 
@@ -89,7 +93,7 @@ Options at the top of `schupfa-box.yaml`:
 | Substitution | Meaning |
 | --- | --- |
 | `language` | `"en"` or `"de"`, switches every text on the display including the setup screen |
-| `name`, `friendly_name` | device name in the network and in Home Assistant |
+| `name`, `friendly_name` | host name in the network (`esp32-schupfa-box`) and display name in Home Assistant (`Schupfa Box`) |
 | `timezone` | for the clock and the PVOutput timestamps |
 | `bar_max_kw` | full scale of the power bar, about the peak power of your system |
 | `setup_ssid` | name of the setup hotspot |
@@ -124,9 +128,12 @@ After flashing the display shows the setup screen.
 
 The box opens an open hotspot called **"Schupfa-Box Setup"** as long as it has no Wi-Fi.
 There is deliberately no hotspot password: reading a random password off a 0.96" display
-(0 or O? l or I?) is where the first attempt of this build failed.
+(0 or O? l or I?) is no fun.
 
-![Setup screen](display/setup-wifi-en.png)
+<p>
+  <img src="images/display/setup-wifi-en.png" width="262" alt="Setup screen in English">
+  <img src="images/display/setup-wifi-de.png" width="262" alt="Setup screen in German">
+</p>
 
 - **With a phone:** join "Schupfa-Box Setup". The setup page opens by itself, otherwise browse
   to `192.168.4.1`. Pick your 2.4 GHz network and enter its password.
@@ -153,6 +160,11 @@ the system page of the display.
    Wi-Fi there.
 3. In daylight the display changes from "Searching" to the live page within a minute or two,
    and the Bluetooth sensor in Home Assistant changes to `Connected`.
+
+<p>
+  <img src="images/display/anim-searching-sma.gif" width="262" alt="Searching page">
+  <img src="images/display/anim-live.gif" width="262" alt="Live page">
+</p>
 
 ## 9. Optional: PVOutput
 

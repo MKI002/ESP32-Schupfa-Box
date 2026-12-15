@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" width="1200" height="430" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" role="img" aria-label="PV modules feed an SMA inverter. The Schupfa Box reads the inverter over Bluetooth and sends the data over Wi-Fi to Home Assistant and PVOutput.org.">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1730"/><stop offset="1" stop-color="#080d1a"/></linearGradient>
+<linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15213b"/><stop offset="1" stop-color="#101a30"/></linearGradient>
+<linearGradient id="box" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b4a9c"/><stop offset="1" stop-color="#12336f"/></linearGradient>
+<pattern id="hex" width="28" height="48.5" patternUnits="userSpaceOnUse" patternTransform="translate(6 4)"><path d="M14 0 L28 8.08 V24.25 L14 32.3 L0 24.25 V8.08 Z M14 32.3 V48.5 M0 24.25 V8.08 M28 24.25 V8.08" fill="none" stroke="#1a2947" stroke-width="1"/></pattern>
+<style>
+.t{font-weight:700;font-size:20px;fill:#eef3fb}
+.s{font-size:14.5px;fill:#9aa7c0}
+.l{font-size:14.5px;font-weight:600;fill:#b9c5db;letter-spacing:.3px}
+.flow{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:2 10;animation:dash 1.1s linear infinite}
+.rail{fill:none;stroke-width:2.5;stroke-linecap:round;opacity:.22}
+.wave{fill:none;stroke:#60a5fa;stroke-width:2;stroke-linecap:round;animation:pulse 1.8s ease-in-out infinite}
+.w2{animation-delay:.25s}.w3{animation-delay:.5s}
+.px{animation:blink 2.4s steps(1) infinite}
+@keyframes dash{to{stroke-dashoffset:-24}}
+@keyframes pulse{0%,100%{opacity:.15}40%{opacity:1}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.55}}
+</style></defs>
+<rect width="1200" height="430" rx="18" fill="url(#bg)"/><rect width="1200" height="430" rx="18" fill="url(#hex)" opacity=".55"/>
+<rect x="34" y="110" width="170" height="210" rx="14" fill="url(#card)" stroke="#22314f" stroke-width="1.2"/>
+<g transform="translate(75,138)" fill="none" stroke="#f4b740" stroke-width="2" stroke-linejoin="round"><path d="M14 20 H88 L78 66 H0 Z" fill="#1a2c52"/><path d="M38.7 20 L26 66 M63.3 20 L52 66 M9.3 35.3 H84.7 M4.7 50.7 H81.3"/><circle cx="20" cy="4" r="6" fill="#f4b740" stroke="none"/><path d="M20 -8 V-5 M8 4 H11 M29 4 H32 M11.5 -4.5 L13.6 -2.4 M28.5 -4.5 L26.4 -2.4" stroke-linecap="round"/><path d="M40 66 V80 M30 80 H50" stroke="#7384a6"/></g>
+<text class="t" x="119" y="262" text-anchor="middle">PV modules</text><text class="s" x="119" y="285" text-anchor="middle">on the roof</text>
+<rect x="264" y="110" width="190" height="210" rx="14" fill="url(#card)" stroke="#22314f" stroke-width="1.2"/>
+<g transform="translate(329,132)"><rect x="0" y="0" width="60" height="84" rx="7" fill="#1a2c52" stroke="#c8d3e6" stroke-width="2"/><rect x="11" y="12" width="38" height="20" rx="3" fill="#0a1020" stroke="#7384a6"/><path d="M16 26 L24 20 L30 23 L43 16" fill="none" stroke="#f4b740" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="45" r="3" fill="#3ddc84"/><path d="M14 60 H46 M14 67 H46 M14 74 H46" stroke="#7384a6" stroke-width="2" stroke-linecap="round"/></g>
+<text class="t" x="359" y="262" text-anchor="middle">SMA inverter</text><text class="s" x="359" y="285" text-anchor="middle">Sunny Boy / Tripower,</text>
+<text class="s" x="359" y="304" text-anchor="middle">Bluetooth only</text>
+<rect x="600" y="68" width="240" height="294" rx="20" fill="#3b82f6" opacity=".10"/>
+<rect x="606" y="74" width="228" height="282" rx="14" fill="url(#card)" stroke="#3b82f6" stroke-width="1.6"/>
+<g><rect x="696" y="96" width="48" height="126" rx="6" fill="url(#box)" stroke="#6ea8ff" stroke-width="1.5"/>
+<circle cx="703" cy="103" r="2.6" fill="#0a1020"/>
+<circle cx="737" cy="103" r="2.6" fill="#0a1020"/>
+<circle cx="703" cy="215" r="2.6" fill="#0a1020"/>
+<circle cx="737" cy="215" r="2.6" fill="#0a1020"/>
+<rect x="704" y="120" width="32" height="18" rx="2" fill="#03060c" stroke="#0a1020"/><g class="px" fill="#fff"><circle cx="710" cy="127" r="2.6"/><rect x="716" y="124" width="16" height="3.4"/><rect x="716" y="130" width="11" height="2"/><rect x="707" y="134" width="26" height="1.6"/></g>
+<polygon points="711.4,162.1 707.8,160.1 707.8,155.9 711.4,153.9 715.0,155.9 715.0,160.1" fill="#060b16"/>
+<polygon points="720.0,162.1 716.4,160.1 716.4,155.9 720.0,153.9 723.6,155.9 723.6,160.1" fill="#060b16"/>
+<polygon points="728.6,162.1 725.0,160.1 725.0,155.9 728.6,153.9 732.2,155.9 732.2,160.1" fill="#060b16"/>
+<polygon points="707.1,169.6 703.5,167.6 703.5,163.4 707.1,161.4 710.7,163.4 710.7,167.6" fill="#060b16"/>
+<polygon points="715.7,169.6 712.1,167.6 712.1,163.4 715.7,161.4 719.3,163.4 719.3,167.6" fill="#060b16"/>
+<polygon points="724.3,169.6 720.7,167.6 720.7,163.4 724.3,161.4 727.9,163.4 727.9,167.6" fill="#060b16"/>
+<polygon points="732.9,169.6 729.3,167.6 729.3,163.4 732.9,161.4 736.5,163.4 736.5,167.6" fill="#060b16"/>
+<polygon points="711.4,177.1 707.8,175.1 707.8,170.9 711.4,168.9 715.0,170.9 715.0,175.1" fill="#060b16"/>
+<polygon points="720.0,177.1 716.4,175.1 716.4,170.9 720.0,168.9 723.6,170.9 723.6,175.1" fill="#060b16"/>
+<polygon points="728.6,177.1 725.0,175.1 725.0,170.9 728.6,168.9 732.2,170.9 732.2,175.1" fill="#060b16"/>
+<polygon points="707.1,184.6 703.5,182.6 703.5,178.4 707.1,176.4 710.7,178.4 710.7,182.6" fill="#060b16"/>
+<polygon points="715.7,184.6 712.1,182.6 712.1,178.4 715.7,176.4 719.3,178.4 719.3,182.6" fill="#060b16"/>
+<polygon points="724.3,184.6 720.7,182.6 720.7,178.4 724.3,176.4 727.9,178.4 727.9,182.6" fill="#060b16"/>
+<polygon points="732.9,184.6 729.3,182.6 729.3,178.4 732.9,176.4 736.5,178.4 736.5,182.6" fill="#060b16"/>
+<polygon points="711.4,192.1 707.8,190.1 707.8,185.9 711.4,183.9 715.0,185.9 715.0,190.1" fill="#060b16"/>
+<polygon points="720.0,192.1 716.4,190.1 716.4,185.9 720.0,183.9 723.6,185.9 723.6,190.1" fill="#060b16"/>
+<polygon points="728.6,192.1 725.0,190.1 725.0,185.9 728.6,183.9 732.2,185.9 732.2,190.1" fill="#060b16"/>
+<polygon points="707.1,199.6 703.5,197.6 703.5,193.4 707.1,191.4 710.7,193.4 710.7,197.6" fill="#060b16"/>
+<polygon points="715.7,199.6 712.1,197.6 712.1,193.4 715.7,191.4 719.3,193.4 719.3,197.6" fill="#060b16"/>
+<polygon points="724.3,199.6 720.7,197.6 720.7,193.4 724.3,191.4 727.9,193.4 727.9,197.6" fill="#060b16"/>
+<polygon points="732.9,199.6 729.3,197.6 729.3,193.4 732.9,191.4 736.5,193.4 736.5,197.6" fill="#060b16"/>
+<rect x="744" y="192" width="12" height="7" rx="1.5" fill="#d9b24a"/><path d="M762 197 V88" stroke="#0b0f18" stroke-width="9" stroke-linecap="round"/><path d="M762 197 V88" stroke="#2a3246" stroke-width="7" stroke-linecap="round"/><rect x="754" y="190" width="12" height="11" rx="3" fill="#2a3246"/></g>
+<text class="t" x="720" y="262" text-anchor="middle">Schupfa Box</text><text class="s" x="720" y="285" text-anchor="middle">ESP32 + OLED + ESPHome</text>
+<text class="s" x="720" y="304" text-anchor="middle">sits next to the inverter</text>
+<rect x="648" y="316" width="144" height="26" rx="13" fill="#0a1020" stroke="#22314f"/><text x="720" y="333" text-anchor="middle" font-size="13" font-weight="600" fill="#9db4dc">5 V over USB-C</text>
+<rect x="966" y="40" width="206" height="164" rx="14" fill="url(#card)" stroke="#22314f" stroke-width="1.2"/>
+<g transform="translate(1041,62)" fill="none" stroke="#5cc8f5" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M28 2 L54 26 V52 a4 4 0 0 1 -4 4 H6 a4 4 0 0 1 -4 -4 V26 Z" fill="#12284a"/><path d="M28 56 V30 M28 42 L18 32 M28 36 L38 26"/><circle cx="28" cy="24" r="3.4" fill="#5cc8f5"/><circle cx="16" cy="30" r="3" fill="#5cc8f5"/><circle cx="40" cy="24" r="3" fill="#5cc8f5"/></g>
+<text class="t" x="1069" y="150" text-anchor="middle">Home Assistant</text><text class="s" x="1069" y="173" text-anchor="middle">native ESPHome API</text>
+<rect x="966" y="226" width="206" height="164" rx="14" fill="url(#card)" stroke="#22314f" stroke-width="1.2"/>
+<g transform="translate(1039,250)"><rect x="0" y="0" width="60" height="52" rx="6" fill="#12284a" stroke="#f4b740" stroke-width="2"/><path d="M8 44 C16 44 18 16 30 16 C42 16 44 44 52 44" fill="#f4b740" fill-opacity=".25" stroke="#f4b740" stroke-width="2.2" stroke-linecap="round"/><path d="M8 44 H52" stroke="#7384a6" stroke-width="1.5"/></g>
+<text class="t" x="1069" y="332" text-anchor="middle">PVOutput.org</text><text class="s" x="1069" y="355" text-anchor="middle">upload every 5 min,</text>
+<text class="s" x="1069" y="374" text-anchor="middle">even if HA is down</text>
+<path class="rail" d="M204 215 H264" stroke="#f4b740"/><path class="flow" d="M204 215 H264" stroke="#f4b740"/>
+<text class="l" x="234" y="203" text-anchor="middle">DC</text>
+<path class="rail" d="M454 215 H606" stroke="#60a5fa"/><path class="flow" d="M454 215 H606" stroke="#60a5fa"/>
+<g transform="translate(523,157)" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 7 L14 19 L7 26 V0 L14 7 L0 19"/></g>
+<path class="wave" d="M546 164 a8 8 0 0 1 0 12"/><path class="wave w2" d="M552 159 a14 14 0 0 1 0 22"/>
+<path class="wave" d="M514 164 a8 8 0 0 0 0 12"/><path class="wave w2" d="M508 159 a14 14 0 0 0 0 22"/>
+<text class="l" x="530" y="203" text-anchor="middle">SMA Bluetooth</text><text class="s" x="530" y="241" text-anchor="middle">power, energy,</text><text class="s" x="530" y="260" text-anchor="middle">phases, strings</text>
+<path class="rail" d="M834 197 C900 197 900 122 966 122" stroke="#5cc8f5"/><path class="flow" d="M834 197 C900 197 900 122 966 122" stroke="#5cc8f5"/>
+<path class="rail" d="M834 233 C900 233 900 308 966 308" stroke="#f4b740"/><path class="flow" d="M834 233 C900 233 900 308 966 308" stroke="#f4b740"/>
+<g fill="none" stroke="#b9c5db" stroke-width="2" stroke-linecap="round"><path class="wave" style="stroke:#b9c5db" d="M890 215 a17 17 0 0 1 24 0"/><path class="wave w2" style="stroke:#b9c5db" d="M895 220 a10 10 0 0 1 14 0"/></g><circle cx="902" cy="225" r="2.2" fill="#b9c5db"/>
+<text class="l" x="902" y="247" text-anchor="middle">Wi-Fi</text>
+</svg>
