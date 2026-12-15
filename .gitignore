@@ -1,0 +1,9 @@
+# never commit real credentials
+secrets.yaml
+!secrets.example.yaml
+# ESPHome build output
+.esphome/
+# Python / CAD scratch
+__pycache__/
+*.pyc
+/build/
