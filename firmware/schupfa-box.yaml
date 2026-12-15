@@ -87,7 +87,9 @@ font:
     glyphs: "äöüÄÖÜß"
 
 image:
-  - file: mdi:home-assistant
+  # Current Home Assistant logo (SVG from Simple Icons, CC0); the MDI icon
+  # mdi:home-assistant is the old logo with the chimney
+  - file: images/home-assistant.svg
     id: i_ha
     resize: 30x30
     type: binary
