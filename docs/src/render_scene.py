@@ -55,7 +55,7 @@ def add_bump(m,kind,dist,scale=1.0,strength=1.0,rough_var=0.0):
 BLUE=(0.005,0.013,0.066)
 PLA=add_bump(mat('PLA',BLUE,rough=0.36),'layers_y',0.000035)
 PLAF=add_bump(mat('PLAfront',BLUE,rough=0.42),'pei',0.000025,scale=2600,rough_var=0.08)
-SCREW=add_bump(mat('blackoxide',(0.018,0.018,0.02),rough=0.42,metal=1.0),'noise',0.000008,scale=6000)
+SCREW=add_bump(mat('blackoxide',(0.022,0.022,0.025),rough=0.34,metal=1.0),'noise',0.000008,scale=6000)
 PCB=mat('pcb',(0.006,0.006,0.007),rough=0.28,coat=0.6)
 OLEDPCB=mat('oledpcb',(0.004,0.02,0.11),rough=0.3,coat=0.6)
 GOLD=mat('gold',(0.83,0.62,0.28),rough=0.24,metal=1.0)
@@ -141,20 +141,47 @@ with Group('front') as G_front:
 wcx,wcz=X/2,Z-26.5
 BOSS=[(5,5),(X-5,5),(5,Z-5),(X-5,Z-5)]
 OH=[(wcx+dx,wcz+dz) for dx in(-11.9,11.9) for dz in(-11.65,11.65)]
-def screw(r_head,r_shank,length,af,cs_depth):
-    """Countersunk hex-socket screw along +Y, head face at y=0.12."""
-    o=lathe([(0,0.12),(r_head-0.22,0.12),(r_head,0.24),(r_shank,cs_depth),(r_shank,length),(r_shank-0.3,length+0.3),(0,length+0.3)],(0,0,0),'y',SCREW,n=64)
+def screw(r_head,r_major,length,af,cs_depth,pitch):
+    """Countersunk hex-socket screw along +Y, head face at y=0.12, with a real helical thread."""
+    depth=0.6*pitch; r_minor=r_major-depth; n=48; per=8
+    y0=cs_depth+0.35                                   # plain neck under the head
+    rows=[(0.12,None,1e-4),(0.12,None,r_head-0.22),(0.24,None,r_head),(cs_depth,None,r_major),(y0,None,r_major)]
+    steps=int((length-y0)/pitch*per)
+    for k in range(1,steps+1): rows.append((y0+(length-y0)*k/steps,True,0))
+    rows.append((length,None,1e-4))
+    verts=[]; faces=[]
+    for y,thread,r in rows:
+        for i in range(n):
+            if thread:
+                u=((y-y0)/pitch-i/n)%1.0; tri=1-abs(2*u-1)          # 60 degree V profile wound once per pitch
+                fade=min(1.0,(y-y0)/pitch)                           # thread runs in over the first turn
+                r=r_major-depth*(1-tri)*fade
+                r=min(r,r_minor-0.1+(length-y)/0.5*(depth+0.1))      # chamfered tip
+            t=2*math.pi*i/n; verts.append((r*math.cos(t)*M,y*M,r*math.sin(t)*M))
+    for k in range(len(rows)-1):
+        for i in range(n):
+            a=k*n+i; b=k*n+(i+1)%n; faces.append((a,b,b+n,a+n))
+    me=bpy.data.meshes.new('screw'); me.from_pydata(verts,[],faces)
+    bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-7); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); bm.free()
+    o=bpy.data.objects.new('screw',me); bpy.context.collection.objects.link(o); setmat(o,SCREW)
     bpy.ops.mesh.primitive_cylinder_add(radius=af/math.sqrt(3)*M,depth=2.4*M,vertices=6,rotation=(math.radians(90),0,0),location=(0,0.2*M,0)); c=bpy.context.object
     boolean(o,c,'DIFFERENCE'); smooth(o,30); return o
-def place(proto,pts,rot=0.0):
+def hexnut(af,th,hole):
+    """Hex nut along +Y, centred on the origin, corners chamfered like a turned nut."""
+    rc=af/math.sqrt(3); h=th/2; ri=hole/2; o=cyl((0,0,0),'y',rc,th+0.2,SCREW,verts=6,flat=True)
+    ring=[(ri+0.18,-h),(rc-0.45,-h),(rc-0.08,-h+0.3),(rc-0.08,h-0.3),(rc-0.45,h),(ri+0.18,h),(ri,h-0.18),(ri,-h+0.18),(ri+0.18,-h)]
+    boolean(o,lathe(ring,(0,0,0),'y',SCREW,n=96),'INTERSECT'); smooth(o,25); return o
+def place(proto,pts,rot=0.0,y=0.0):
     out=[]
     for i,(x,z) in enumerate(pts):
         o=proto if i==0 else proto.copy()
         if i: bpy.context.collection.objects.link(o)
-        o.location=(x*M,0,z*M); o.rotation_euler=(0,math.radians(17+i*47+rot),0); out.append(o)
+        o.location=(x*M,y*M,z*M); o.rotation_euler=(0,math.radians(17+i*47+rot),0); out.append(o)
     return out
-with Group('m3') as G_m3: place(screw(3.0,1.5,12,2.0,1.6),BOSS)
-with Group('m2') as G_m2: place(screw(1.9,1.0,8,1.3,1.05),OH,rot=20)
+with Group('m3') as G_m3: place(screw(3.0,1.5,12,2.0,1.6,0.5),BOSS)               # M3 x 12 countersunk
+with Group('m2') as G_m2: place(screw(1.9,1.0,8,1.3,1.05,0.4),OH,rot=20)          # M2 x 8 countersunk
+with Group('n3') as G_n3: place(hexnut(5.5,2.4,2.5),BOSS,rot=9,y=8.8)             # M3 nuts in the traps of the corner posts
+with Group('n2') as G_n2: place(hexnut(4.0,1.6,1.6),OH,rot=31,y=5.65)             # M2 nuts behind the OLED board
 
 # ------------------------------------------------------------------ OLED module
 with Group('oled') as G_oled:
@@ -261,10 +288,11 @@ elif not CUT:
 
 # ------------------------------------------------------------------ arrangement
 hinge=bpy.data.objects.new('hinge',None); bpy.context.collection.objects.link(hinge)
-for g in (G_front,G_oled,G_m3,G_m2): g.e.parent=hinge
+for g in (G_front,G_oled,G_m3,G_m2,G_n2): g.e.parent=hinge
 if OPEN: hinge.rotation_euler=(0,0,math.radians(-118)); hinge.location=(-4*M,-3*M,0)
 if EXPL:
     G_esp.move(dy=-50*EXF); G_oled.move(dy=-92*EXF); G_front.move(dy=-116*EXF); G_m2.move(dy=-142*EXF); G_m3.move(dy=-142*EXF)
+    G_n2.move(dy=-76*EXF); G_n3.move(dy=-24*EXF)
     G_ant.move(dx=18*EXF)
 bpy.context.view_layer.update()
 for a,bp,k in WIRES:
@@ -276,7 +304,7 @@ for a,bp,k in WIRES:
 # ------------------------------------------------------------------ camera, light, render
 CAMS={'hero':((205,-335,92),(31,8,52),82,4.0,1.25),
       'wall':((150,-380,140),(-22,14,58),58,5.6,0.75),
-      'open':((150,-270,150),(6,-8,52),52,6.3,0.75),
+      'open':((150,-270,150),(6,-8,52),52,11,0.75),
       'explode':((470,-300,150),(30,-62,58),72,32,0.625),
       'cut':((215,-330,120),(36,8,62),80,8,1.25),
       'macro':((150,-150,62),(48,6,26),90,5.6,0.75),
