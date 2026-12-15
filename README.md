@@ -52,7 +52,7 @@ while Home Assistant is down. A small OLED shows what is going on without openin
         <li><b>Animated OLED</b> with live power, a 6-hour graph and a status page</li>
         <li><b>English or German</b> display texts, one line in the config</li>
         <li><b>Wi-Fi setup without typing</b> a password off a tiny screen</li>
-        <li><b>OLED care</b>: dimmed, off from sunset to sunrise, optional touch wake</li>
+        <li><b>OLED care</b>: dimmed, asleep whenever the modules are, optional touch wake</li>
         <li><b>Wall case</b> that prints without supports, 36 x 95 x 32 mm</li>
       </ul>
       Works with the SMA inverters supported by
@@ -64,34 +64,52 @@ while Home Assistant is down. A small OLED shows what is going on without openin
 
 ## The display
 
-A 0.96" OLED with 128 x 64 pixels. The first page depends on the situation, then history and
-system follow, 7 seconds each, with a slide between the pages.
+A 0.96" OLED with 128 x 64 pixels. During the day three pages rotate, 7 seconds each, with a
+slide between them. The display follows the production day by itself: it wakes with the first
+watts in the morning and goes dark when the modules are done in the evening.
 
 <p align="center">
-  <img src="docs/images/display/anim-live.gif" width="262" alt="Live page: sun icon, current power, energy today and a power bar">
+  <img src="docs/images/display/anim-live.gif" width="262" alt="Live page: the sun travelling on its bow through the day, current power and energy today">
   <img src="docs/images/display/anim-history.gif" width="262" alt="History page: power graph of the last 6 hours">
   <img src="docs/images/display/anim-system.gif" width="262" alt="System page: Home Assistant link, IP address, Wi-Fi bars and Bluetooth state">
 </p>
 <p align="center">
+  <img src="docs/images/display/anim-good-morning.gif" width="262" alt="Good morning: the sun rises, a boot bar fills, then the first watts of the day">
+  <img src="docs/images/display/anim-night.gif" width="262" alt="Good night: moon, stars and the energy of the day">
   <img src="docs/images/display/anim-searching-sma.gif" width="262" alt="Searching page: Bluetooth symbol with radio waves">
-  <img src="docs/images/display/anim-night.gif" width="262" alt="Night page: moon and the energy of the day">
-  <img src="docs/images/display/anim-page-rotation.gif" width="262" alt="The pages sliding into each other">
 </p>
 
 | Page | Shown when | Content |
 | --- | --- | --- |
-| Live | inverter connected | power, energy today, power bar |
-| Searching | no Bluetooth link yet | Bluetooth symbol with radio waves |
-| Night | inverter asleep | moon, energy of the day |
-| History | always | power of the last 6 hours |
-| System | always | Home Assistant link, IP address, Wi-Fi signal, Bluetooth state |
+| Live | inverter connected | the sun on its bow from the start to the end of the production day, power, energy today |
+| History | during the day | power of the last 6 hours |
+| System | during the day | Home Assistant link, IP address, Wi-Fi signal, Bluetooth state |
+| Good morning | 5 minutes, once a day, when the first watts arrive | sunrise, a short boot bar, then the watts coming in |
+| Good night | 5 minutes, when production is over, then the display goes dark | moon, stars, energy of the day |
+| Searching | no Bluetooth link | Bluetooth symbol with radio waves |
+
+**How it knows.** The box only looks at the inverter, not at the clock or the weather:
+
+- *Morning:* the power rises at least 10 W above the level it had during the night and stays
+  there for a minute. Many inverters do not report 0 W at night but keep repeating a small value
+  like 12 or 24 W, so the box remembers that level instead of waiting for "more than zero".
+- *Evening:* the power is below 60 W and has not moved for 20 minutes, or the Bluetooth link has
+  been gone that long after a low reading. A cloud does not trigger it: under a cloud the power
+  stays far above that, or at least keeps moving.
+- *The bow on the Live page* spans the production day the box has learned: today's first watts to
+  yesterday's end. On the very first day it uses the calculated sunrise and sunset.
+
+The three thresholds are `wake_watts`, `idle_watts` and `idle_minutes` at the top of the YAML.
+The logic lives in [`firmware/day_state.h`](firmware/day_state.h) and
+[`firmware/day_arc.h`](firmware/day_arc.h) and is tested on the PC against simulated days
+([`firmware/test`](firmware/test)).
 
 Four switches show up in Home Assistant:
 
 | Switch | Effect |
 | --- | --- |
-| Display demo | cycles through all pages with example values, also at night |
-| Display night rest | display off from sunset to sunrise (on by default) |
+| Display demo | cycles through all pages and both greetings with example values, also at night |
+| Display night rest | display sleeps from "good night" until the first watts of the next day (on by default). Off: display always on |
 | Display only on touch | display stays off and wakes for a minute on touch (needs a wire to GPIO4) |
 | Display test frame | 1-pixel border and centre cross, to check the alignment of the case window |
 
@@ -151,7 +169,7 @@ and `sensor.esp32_schupfa_box_energy_today`.
 | Kind | Entities |
 | --- | --- |
 | Sensors | Power, Energy today, Energy total, voltage / current / power for L1 to L3, voltage / current / power for PV1 and PV2, Wi-Fi signal, PVOutput last upload |
-| Text sensors | Status, Bluetooth |
+| Text sensors | Status, Bluetooth, Day state (Boot, Asleep, Morning, Awake, Evening) |
 | Binary sensors | Touch, PVOutput upload failed |
 | Switches | the four display switches above |
 
@@ -198,16 +216,26 @@ logger app. Also check the Bluetooth address and the inverter password (default 
 </details>
 
 <details>
-<summary><b>"Searching" or "Night" after sunset</b></summary>
+<summary><b>"Searching" around dusk and dawn</b></summary>
 <br>
-Normal. The inverter is powered by the PV modules, so its Bluetooth is off at night.
+Normal. The inverter is powered by the PV modules, so its Bluetooth goes off when the light does.
 </details>
 
 <details>
 <summary><b>The display is black in the evening</b></summary>
 <br>
-On purpose, to spare the OLED. Switch on "Display demo" in Home Assistant to see it anyway,
-or switch off "Display night rest".
+On purpose, to spare the OLED. After "good night" it sleeps until the first watts of the next
+day. Switch on "Display demo" in Home Assistant to see it anyway, or switch off
+"Display night rest". After power-up it stays on for three minutes in any case.
+</details>
+
+<details>
+<summary><b>German display, English entities</b></summary>
+<br>
+<code>language</code> switches the texts on the OLED. The entity names and IDs in Home Assistant
+are always English, so automations and dashboards work the same for everybody. ESPHome derives
+the ID from the entity name, and renaming entities in the YAML later creates new ones in Home
+Assistant. Give them your own display names in Home Assistant instead.
 </details>
 
 <details>

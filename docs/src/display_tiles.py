@@ -14,11 +14,10 @@ def font(weight, size):
         except OSError: pass
     return ImageFont.load_default()
 F1, F2 = font("SemiBold", 25), font("Regular", 21)
-TILES = [("anim-live.gif", "Live", "inverter connected"), ("anim-history.gif", "History", "last 6 hours"),
-         ("anim-system.gif", "System", "network and links"), ("anim-searching-sma.gif", "Searching", "no Bluetooth link yet"),
-         ("anim-night.gif", "Night", "inverter asleep"), ("anim-page-rotation.gif", "Rotation", "7 seconds per page"),
-         ("setup-wifi-en.png", "First start", "English"), ("setup-wifi-de.png", "First start", "German"),
-         ("test-frame.png", "Test frame", "window alignment")]
+TILES = [("anim-live.gif", "Live", "the sun on its bow"), ("anim-history.gif", "History", "last 6 hours"),
+         ("anim-system.gif", "System", "network and links"), ("anim-good-morning.gif", "Good morning", "first watts of the day"),
+         ("anim-night.gif", "Good night", "production is over"), ("anim-searching-sma.gif", "Searching", "no Bluetooth link yet"),
+         ("setup-wifi-en.png", "First start", "English"), ("setup-wifi-de.png", "First start", "German")]
 def base(title, sub):
     im = Image.new("RGB", (W, H), BG); d = ImageDraw.Draw(im)
     d.rectangle((PAD - 3, PAD - 3, PAD + 512 + 2, PAD + 256 + 2), fill=GLASS, outline=EDGE, width=2)

@@ -85,10 +85,10 @@ Options at the top of `schupfa-box.yaml`:
 
 | Substitution | Meaning |
 | --- | --- |
-| `language` | `"en"` or `"de"`, switches every text on the display including the setup screen |
+| `language` | `"en"` or `"de"`, switches every text on the display including the setup screen. Entity names and IDs in Home Assistant stay English |
 | `name`, `friendly_name` | host name in the network (`esp32-schupfa-box`) and display name in Home Assistant (`ESP32 Schupfa Box`). Home Assistant builds the entity IDs from the display name: `sensor.esp32_schupfa_box_power` and so on |
 | `timezone` | for the clock and the PVOutput timestamps |
-| `bar_max_kw` | full scale of the power bar, about the peak power of your system |
+| `wake_watts`, `idle_watts`, `idle_minutes` | when the display wakes and sleeps: watts above the night level that count as the first watts of the day (10), watts below which the box watches for the end of the day (60), minutes the power has to stay low and flat before it says good night (20) |
 | `setup_ssid` | name of the setup hotspot |
 | `touch_pin` | pin for the optional touch wake |
 
@@ -187,9 +187,9 @@ esphome -s language de compile schupfa-box.yaml
 | No COM port appears | Missing CP210x driver (Windows), or a charge-only USB cable. Try another cable first |
 | Flashing hangs at `Connecting...` | Hold BOOT, tap EN, keep BOOT held for a few seconds |
 | Build fails with a missing `sections.ld` (Windows) | The project path contains a space. Move it, or set `esphome: build_path:` to a path without spaces |
-| Display stays black | Wrong wiring (VCC on 3V3?), or the module uses I2C address `0x3D`: change `address` in the display section. After sunset the display is off on purpose: switch on "Display demo" to see it |
+| Display stays black | Wrong wiring (VCC on 3V3?), or the module uses I2C address `0x3D`: change `address` in the display section. After "good night" the display sleeps until the first watts of the next day: switch on "Display demo" to see it |
 | Hotspot "Schupfa-Box Setup" is not visible | The box is already in a Wi-Fi. It only opens the hotspot when it has none |
 | Stuck on "Searching" in daylight | Another device is connected to the inverter, the box is out of range, the MAC address is wrong, or the inverter password is not `0000` |
-| "Searching" or "Night" after sunset | Normal. The inverter is powered by the PV modules and its Bluetooth is off at night |
+| "Searching" around dusk and dawn | Normal. The inverter is powered by the PV modules and its Bluetooth goes off when the light does |
 | "PVOutput upload failed" | Read-only API key, wrong system ID, or no internet. It retries every 5 minutes |
 | Touch wake reacts badly | The threshold in the touch section is a starting value and has to be calibrated for your wire and screw |
