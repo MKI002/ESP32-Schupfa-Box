@@ -169,14 +169,15 @@ def frame(d, t, st):
 
     def live(ox):
         f = (t / 20000.0) % 1.0 if dm else st.get("arc", 0.62)
-        bx = lambda deg, r: ox + 64 + r * cosf(deg * math.pi / 180)
-        by = lambda deg, r: 46 - r * 0.6667 * sinf(deg * math.pi / 180)
+        rnd = lambda v: math.floor(v + 0.5)  # lroundf for v >= 0
+        bx = lambda deg, r: ox + rnd(64 + r * cosf(deg * math.pi / 180))
+        by = lambda deg, r: rnd(46 - r * 0.6667 * sinf(deg * math.pi / 180))
         cur = 180.0 * (1.0 - f)
         dd = 180.0
         while dd > cur:
             e = max(cur, dd - 3)
             d.line(bx(dd, 60), by(dd, 60), bx(e, 60), by(e, 60))
-            d.line(bx(dd, 59), by(dd, 59), bx(e, 59), by(e, 59))
+            d.line(bx(dd, 60), by(dd, 60) + 1, bx(e, 60), by(e, 60) + 1)
             dd -= 3
         dd = 0
         while dd < cur:

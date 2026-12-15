@@ -465,14 +465,15 @@ display:
           f = a.progress(n.is_valid() ? n.hour * 60 + n.minute : 12 * 60, rise, set);
         }
         const float PI_F = 3.14159265f;
-        auto bx = [&](float deg, float r) { return ox + 64 + r * cosf(deg * PI_F / 180); };
-        auto by = [&](float deg, float r) { return 46 - r * 0.6667f * sinf(deg * PI_F / 180); };
+        // Rounded to whole pixels, so the bow is symmetric and has no single-pixel steps
+        auto bx = [&](float deg, float r) { return ox + (int) lroundf(64 + r * cosf(deg * PI_F / 180)); };
+        auto by = [&](float deg, float r) { return (int) lroundf(46 - r * 0.6667f * sinf(deg * PI_F / 180)); };
         const float cur = 180.0f * (1.0f - f);
         // Passed part: closed 2 px line of connected segments
         for (float d = 180; d > cur; d -= 3) {
           float e = std::max(cur, d - 3);
           it.line(bx(d, 60), by(d, 60), bx(e, 60), by(e, 60));
-          it.line(bx(d, 59), by(d, 59), bx(e, 59), by(e, 59));
+          it.line(bx(d, 60), by(d, 60) + 1, bx(e, 60), by(e, 60) + 1);
         }
         // Rest of the day: one pixel every 6 degrees
         for (int d = 0; d < cur; d += 6) it.draw_pixel_at(bx(d, 60), by(d, 60));
