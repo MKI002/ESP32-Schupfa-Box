@@ -59,7 +59,7 @@
 <text class="s" x="720" y="304" text-anchor="middle">sits next to the inverter</text>
 <rect x="648" y="316" width="144" height="26" rx="13" fill="#0a1020" stroke="#22314f"/><text x="720" y="333" text-anchor="middle" font-size="13" font-weight="600" fill="#9db4dc">5 V over USB-C</text>
 <rect x="966" y="40" width="206" height="164" rx="14" fill="url(#card)" stroke="#22314f" stroke-width="1.2"/>
-<g transform="translate(1041,62)" fill="none" stroke="#5cc8f5" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M28 2 L54 26 V52 a4 4 0 0 1 -4 4 H6 a4 4 0 0 1 -4 -4 V26 Z" fill="#12284a"/><path d="M28 56 V30 M28 42 L18 32 M28 36 L38 26"/><circle cx="28" cy="24" r="3.4" fill="#5cc8f5"/><circle cx="16" cy="30" r="3" fill="#5cc8f5"/><circle cx="40" cy="24" r="3" fill="#5cc8f5"/></g>
+<g transform="translate(1040,58) scale(2.4167)"><path d="M22.939 10.627 13.061.749a1.505 1.505 0 0 0-2.121 0l-9.879 9.878C.478 11.21 0 12.363 0 13.187v9c0 .826.675 1.5 1.5 1.5h9.227l-4.063-4.062a2.034 2.034 0 0 1-.664.113c-1.13 0-2.05-.92-2.05-2.05s.92-2.05 2.05-2.05 2.05.92 2.05 2.05c0 .233-.041.456-.113.665l3.163 3.163V9.928a2.05 2.05 0 0 1-1.15-1.84c0-1.13.92-2.05 2.05-2.05s2.05.92 2.05 2.05a2.05 2.05 0 0 1-1.15 1.84v8.127l3.146-3.146A2.051 2.051 0 0 1 18 12.239c1.13 0 2.05.92 2.05 2.05s-.92 2.05-2.05 2.05c-.25 0-.488-.047-.709-.13L12.9 20.602v3.088h9.6c.825 0 1.5-.675 1.5-1.5v-9c0-.825-.477-1.977-1.061-2.561z" fill="#18bcf2"/></g>
 <text class="t" x="1069" y="150" text-anchor="middle">Home Assistant</text><text class="s" x="1069" y="173" text-anchor="middle">native ESPHome API</text>
 <rect x="966" y="226" width="206" height="164" rx="14" fill="url(#card)" stroke="#22314f" stroke-width="1.2"/>
 <g transform="translate(1039,250)"><rect x="0" y="0" width="60" height="52" rx="6" fill="#12284a" stroke="#f4b740" stroke-width="2"/><path d="M8 44 C16 44 18 16 30 16 C42 16 44 44 52 44" fill="#f4b740" fill-opacity=".25" stroke="#f4b740" stroke-width="2.2" stroke-linecap="round"/><path d="M8 44 H52" stroke="#7384a6" stroke-width="1.5"/></g>
@@ -74,6 +74,6 @@
 <text class="l" x="530" y="203" text-anchor="middle">SMA Bluetooth</text><text class="s" x="530" y="241" text-anchor="middle">power, energy,</text><text class="s" x="530" y="260" text-anchor="middle">phases, strings</text>
 <path class="rail" d="M834 197 C900 197 900 122 966 122" stroke="#5cc8f5"/><path class="flow" d="M834 197 C900 197 900 122 966 122" stroke="#5cc8f5"/>
 <path class="rail" d="M834 233 C900 233 900 308 966 308" stroke="#f4b740"/><path class="flow" d="M834 233 C900 233 900 308 966 308" stroke="#f4b740"/>
-<g fill="none" stroke="#b9c5db" stroke-width="2" stroke-linecap="round"><path class="wave" style="stroke:#b9c5db" d="M890 215 a17 17 0 0 1 24 0"/><path class="wave w2" style="stroke:#b9c5db" d="M895 220 a10 10 0 0 1 14 0"/></g><circle cx="902" cy="225" r="2.2" fill="#b9c5db"/>
-<text class="l" x="902" y="247" text-anchor="middle">Wi-Fi</text>
+<g fill="none" stroke="#b9c5db" stroke-width="2" stroke-linecap="round"><path class="wave" style="stroke:#b9c5db" d="M888 199 a17 17 0 0 1 24 0"/><path class="wave w2" style="stroke:#b9c5db" d="M893 204 a10 10 0 0 1 14 0"/></g><circle cx="900" cy="209" r="2.2" fill="#b9c5db"/>
+<text class="l" x="900" y="231" text-anchor="middle">Wi-Fi</text>
 </svg>

@@ -50,3 +50,5 @@ Then `python3 docs/src/render_post.py hero.png docs/images/render-hero.jpg 1400`
 
 The exploded animation is a handful of frames of the `explode` mode with the last value going
 from 0 to 1, joined into a GIF by `render_gif.py <frame dir> <out.gif>`.
+
+The Home Assistant mark in the architecture diagram is the path from [Simple Icons](https://simpleicons.org) (CC0).

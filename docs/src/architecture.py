@@ -57,7 +57,9 @@ label(cx,262,"Schupfa Box","ESP32 + OLED + ESPHome","sits next to the inverter")
 a(f'<rect x="{cx-72}" y="{316}" width="144" height="26" rx="13" fill="#0a1020" stroke="#22314f"/><text x="{cx}" y="{333}" text-anchor="middle" font-size="13" font-weight="600" fill="#9db4dc">5 V over USB-C</text>')
 # ---- Home Assistant
 card(966,40,206,164); cx=1069
-a(f'<g transform="translate({cx-28},{62})" fill="none" stroke="#5cc8f5" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M28 2 L54 26 V52 a4 4 0 0 1 -4 4 H6 a4 4 0 0 1 -4 -4 V26 Z" fill="#12284a"/><path d="M28 56 V30 M28 42 L18 32 M28 36 L38 26"/><circle cx="28" cy="24" r="3.4" fill="#5cc8f5"/><circle cx="16" cy="30" r="3" fill="#5cc8f5"/><circle cx="40" cy="24" r="3" fill="#5cc8f5"/></g>')
+# Home Assistant mark: path from Simple Icons (CC0), 24 x 24 units
+HA_PATH="M22.939 10.627 13.061.749a1.505 1.505 0 0 0-2.121 0l-9.879 9.878C.478 11.21 0 12.363 0 13.187v9c0 .826.675 1.5 1.5 1.5h9.227l-4.063-4.062a2.034 2.034 0 0 1-.664.113c-1.13 0-2.05-.92-2.05-2.05s.92-2.05 2.05-2.05 2.05.92 2.05 2.05c0 .233-.041.456-.113.665l3.163 3.163V9.928a2.05 2.05 0 0 1-1.15-1.84c0-1.13.92-2.05 2.05-2.05s2.05.92 2.05 2.05a2.05 2.05 0 0 1-1.15 1.84v8.127l3.146-3.146A2.051 2.051 0 0 1 18 12.239c1.13 0 2.05.92 2.05 2.05s-.92 2.05-2.05 2.05c-.25 0-.488-.047-.709-.13L12.9 20.602v3.088h9.6c.825 0 1.5-.675 1.5-1.5v-9c0-.825-.477-1.977-1.061-2.561z"
+a(f'<g transform="translate({cx-29},{58}) scale(2.4167)"><path d="{HA_PATH}" fill="#18bcf2"/></g>')
 label(cx,150,"Home Assistant","native ESPHome API")
 # ---- PVOutput
 card(966,226,206,164); cx=1069
@@ -76,7 +78,7 @@ a(f'<path class="wave" d="M{mx-16} {MY-51} a8 8 0 0 0 0 12"/><path class="wave w
 a(f'<text class="l" x="{mx}" y="{MY-12}" text-anchor="middle">SMA Bluetooth</text><text class="s" x="{mx}" y="{MY+26}" text-anchor="middle">power, energy,</text><text class="s" x="{mx}" y="{MY+45}" text-anchor="middle">phases, strings</text>')
 link(f"M834 {MY-18} C900 {MY-18} 900 122 966 122","#5cc8f5")
 link(f"M834 {MY+18} C900 {MY+18} 900 308 966 308","#f4b740")
-wx,wy=902,MY+6
+wx,wy=900,MY-10   # icon + label centred in the gap between the two links
 a(f'<g fill="none" stroke="#b9c5db" stroke-width="2" stroke-linecap="round"><path class="wave" style="stroke:#b9c5db" d="M{wx-12} {wy-6} a17 17 0 0 1 24 0"/><path class="wave w2" style="stroke:#b9c5db" d="M{wx-7} {wy-1} a10 10 0 0 1 14 0"/></g><circle cx="{wx}" cy="{wy+4}" r="2.2" fill="#b9c5db"/>')
 a(f'<text class="l" x="{wx}" y="{wy+26}" text-anchor="middle">Wi-Fi</text>')
 a('</svg>')
