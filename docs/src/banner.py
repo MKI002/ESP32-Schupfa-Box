@@ -38,4 +38,4 @@ for c in chips:
     a(f'<rect x="{cxp}" y="{376+TY}" width="{w_}" height="40" rx="20" fill="#13213f" stroke="#2b4273" stroke-width="1.5"/><circle cx="{cxp+19}" cy="{396+TY}" r="4" fill="#60a5fa"/><text x="{cxp+32}" y="{402+TY}" font-size="17" font-weight="600" fill="#dbe6f7">{c}</text>')
     cxp+=w_+12
 a('</g></svg>')
-open(sys.argv[2],'w').write("\n".join(o)); print("ok")
+open(sys.argv[2],'w',encoding='utf-8').write("\n".join(o)); print("ok")

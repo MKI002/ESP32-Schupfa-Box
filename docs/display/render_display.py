@@ -191,8 +191,8 @@ def frame(d, t, st):
         wn, wu = d.width("f_big", b), d.width("f_small", "kW")
         x0 = ox + 60 - (wn + 3 + wu) // 2
         d.text(x0, 41, "f_big", b, "bl"); d.text(x0 + wn + 3, 41, "f_small", "kW", "bl")
-        d.text(ox, 63, "f_small", L("today", "heute"), "bl")
-        d.text(ox + 127, 63, "f_small", "-- kWh" if math.isnan(E) else dec("%.1f kWh" % E), "br")
+        d.text(ox + 1, 61, "f_small", L("today", "heute"), "bl")
+        d.text(ox + 126, 61, "f_small", "-- kWh" if math.isnan(E) else dec("%.1f kWh" % E), "br")
 
     def morning(ox, age):
         a, HY = float(age), 46

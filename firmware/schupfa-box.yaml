@@ -493,10 +493,10 @@ display:
         int x0 = ox + 60 - (wn + 3 + wu) / 2;
         it.print(x0, 41, id(f_big), TextAlign::BASELINE_LEFT, b);
         it.print(x0 + wn + 3, 41, id(f_small), TextAlign::BASELINE_LEFT, "kW");
-        it.print(ox, 63, id(f_small), TextAlign::BASELINE_LEFT, L("today", "heute"));
+        it.print(ox + 1, 61, id(f_small), TextAlign::BASELINE_LEFT, L("today", "heute"));
         if (isnan(E)) snprintf(b, sizeof b, "-- kWh");
         else { snprintf(b, sizeof b, "%.1f kWh", E); dec(b); }
-        it.print(ox + 127, 63, id(f_small), TextAlign::BASELINE_RIGHT, b);
+        it.print(ox + 126, 61, id(f_small), TextAlign::BASELINE_RIGHT, b);
       };
 
       // Connecting: Bluetooth icon with radio waves

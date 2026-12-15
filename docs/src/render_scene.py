@@ -5,7 +5,7 @@ import bpy, bmesh, math, sys, os
 from mathutils import Vector
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 MODE=args[0] if args else 'closed'
-OUT=args[1] if len(args)>1 else 'render.png'
+OUT=os.path.abspath(args[1] if len(args)>1 else 'render.png')  # Blender would resolve a bare name against the drive root on Windows
 CAM=args[2] if len(args)>2 else 'hero'
 SAMPLES=int(args[3]) if len(args)>3 else 64
 RESX=int(args[4]) if len(args)>4 else 800
@@ -305,6 +305,15 @@ if hd:
 else:
     wn.nodes['Background'].inputs['Color'].default_value=(0.05,0.05,0.055,1)
 sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=SAMPLES; sc.cycles.use_denoising=True
+# Use a GPU if Blender finds one (OptiX/CUDA/HIP/Metal/oneAPI), else stay on the CPU
+pr=bpy.context.preferences.addons['cycles'].preferences
+for t in ('OPTIX','CUDA','HIP','METAL','ONEAPI'):
+    try: pr.compute_device_type=t
+    except TypeError: continue
+    pr.get_devices()
+    if any(d.type==t for d in pr.devices):
+        for d in pr.devices: d.use = d.type==t
+        sc.cycles.device='GPU'; print('Cycles on',t,[d.name for d in pr.devices if d.use]); break
 sc.cycles.max_bounces=8; sc.cycles.sample_clamp_indirect=6
 sc.render.resolution_x=RESX; sc.render.resolution_y=int(RESX*ASPECT); sc.render.filepath=OUT
 if CUT: sc.render.film_transparent=True; sc.render.image_settings.color_mode='RGBA'
