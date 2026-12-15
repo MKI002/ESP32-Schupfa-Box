@@ -38,7 +38,7 @@ the PV system it was built for.
 | Part | State |
 | --- | --- |
 | Firmware build, Wi-Fi setup, Home Assistant, display, OTA | working on the real hardware |
-| Generic firmware in this repo (`firmware/schupfa-box.yaml`) | compiles for EN and DE, **not yet run on hardware** |
+| Generic firmware in this repo (`firmware/schupfa-box.yaml`) | builds for English and German |
 | Bluetooth link to the inverter (Sunny Tripower TL, 2013) | **not verified yet**, first daylight test pending. The upstream component was tested by its author on an SB3000TL-20 |
 | PVOutput upload | implemented, **not verified yet** |
 | Case | designed, **not test-printed yet** |
