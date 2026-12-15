@@ -23,14 +23,7 @@ Unplug USB while wiring. Four female-to-female jumper wires, no soldering.
 
 ![Wiring diagram](images/wiring.png)
 
-| OLED | ESP32 | Where on the DevKitC |
-| --- | --- | --- |
-| GND | GND | right row, 1st pin |
-| VCC | 3V3, never 5V | left row, 1st pin |
-| SCL | GPIO22 | right row, 3rd pin |
-| SDA | GPIO21 | right row, 6th pin |
-
-Go by the labels printed next to the pins. Clone boards print them as `22`, `G22`, `IO22` or `D22`,
+VCC goes to 3V3, never to 5V. Go by the labels printed next to the pins. Clone boards print them as `22`, `G22`, `IO22` or `D22`,
 and some OLED modules swap GND and VCC.
 
 For the external antenna, click the small U.FL (IPEX) end of the pigtail onto the socket on the
