@@ -381,6 +381,7 @@ sensor:
       name: "Bluetooth"
     # Link quality as the inverter reports it (0-100 %), refreshed about every 5 minutes
     sma_inverter_bluetooth_signal_strength:
+      id: bt_sig
       name: "Bluetooth signal"
     phase_a:
       voltage: {id: u_l1, name: "Voltage L1"}
@@ -613,7 +614,17 @@ display:
         if (isnan(r)) it.print(ox + 20, 36, id(f_small), L("WiFi", "WLAN"));
         else it.printf(ox + 20, 36, id(f_small), "%s %.0f dBm", L("WiFi", "WLAN"), r);
         it.image(ox, 51, id(i_bt));
-        it.printf(ox + 20, 51, id(f_small), "%.16s", dm ? "Connected" : (bts.empty() ? "-" : bts.c_str()));
+        // Bluetooth like the Wi-Fi row: link state, signal in % as the inverter reports it, four bars
+        float q = dm ? 74.0f : (conn ? id(bt_sig).state : NAN);
+        if (isnan(q)) it.printf(ox + 20, 51, id(f_small), "%.16s", dm ? "Connected" : (bts.empty() ? "-" : bts.c_str()));
+        else {
+          it.printf(ox + 20, 51, id(f_small), "BT %.0f %%", q);
+          int qb = q > 75 ? 4 : q > 50 ? 3 : q > 25 ? 2 : 1;
+          for (int i = 0; i < 4; i++) {
+            int bh = 3 + i * 2, bx = ox + 102 + i * 4, by = 62 - bh;
+            if (i < qb) it.filled_rectangle(bx, by, 3, bh); else it.rectangle(bx, by, 3, bh);
+          }
+        }
         if (conn && (t / 500) % 2) it.filled_circle(ox + 124, 57, 2);
       };
 
