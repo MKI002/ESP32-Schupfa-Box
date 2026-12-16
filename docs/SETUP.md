@@ -193,4 +193,5 @@ esphome -s language de compile schupfa-box.yaml
 | Stuck on "Searching" in daylight | Another device is connected to the inverter, the box is out of range, the MAC address is wrong, or the inverter password is not `0000` |
 | "Searching" around dusk and dawn | Normal. The inverter is powered by the PV modules and its Bluetooth goes off when the light does |
 | "PVOutput upload" shows Problem | Read-only API key, wrong system ID, or no internet. It retries every 5 minutes |
+| Box goes offline at night on a power bank | At night it draws only about 50 mA, and many power banks switch off below that. Use a USB wall charger |
 | Touch wake reacts badly | The threshold in the touch section is a starting value and has to be calibrated for your wire and screw |
