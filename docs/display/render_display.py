@@ -279,7 +279,14 @@ def frame(d, t, st):
             (d.frect if i < bars else d.rect)(bx, by, 3, bh)
         d.text(ox + 20, 36, "f_small", L("WiFi", "WLAN") if math.isnan(r) else "%s %.0f dBm" % (L("WiFi", "WLAN"), r))
         d.image(ox, 51, "i_bt")
-        d.text(ox + 20, 51, "f_small", ("Connected" if dm else (bts or "-"))[:16])
+        q = 74.0 if dm else (st.get("bt_sig", 74.0) if conn else float("nan"))
+        if math.isnan(q): d.text(ox + 20, 51, "f_small", ("Connected" if dm else (bts or "-"))[:16])
+        else:
+            d.text(ox + 20, 51, "f_small", "BT %.0f %%" % q)
+            qb = 4 if q > 75 else 3 if q > 50 else 2 if q > 25 else 1
+            for i in range(4):
+                bh, bx = 3 + i * 2, ox + 102 + i * 4
+                (d.frect if i < qb else d.rect)(bx, 62 - bh, 3, bh)
         if conn and (t // 500) % 2: d.fcircle(ox + 124, 57, 2)
 
     if "page" in st:  # render one page without rotation
@@ -287,7 +294,7 @@ def frame(d, t, st):
          "system": sysp, "morning": lambda ox: morning(ox, t)}[st["page"]](0); return
     if not dm and phase == "morning": morning(0, t); return
     if not dm and phase == "evening": moon(0, True); return
-    PER, TR = 7000, 450
+    PER, TR = st.get("per", 30000), 450  # page_seconds in the firmware
     np_ = 6 if dm else 3
     ph = t % (PER * np_)
     pg, inn = ph // PER, ph % PER
@@ -345,5 +352,6 @@ if __name__ == "__main__":
     gif(fonts, images, out / "anim-night.gif", dict(base, bt="Night mode", page="night"), 0, 5200)
     # Good morning: rise, greeting, boot bar, then the first watts (10 s)
     gif(fonts, images, out / "anim-good-morning.gif", dict(base, P=0.18, E=0.1, page="morning"), 0, 10000)
-    # Full rotation: live -> history -> system -> live, slides included (21 s)
-    gif(fonts, images, out / "anim-page-rotation.gif", base, 0, 21000, step=80)
+    # Full rotation: live -> history -> system -> live, slides included. Pages shortened
+    # to 7 s for the preview (the box keeps each one for page_seconds, 30 s by default).
+    gif(fonts, images, out / "anim-page-rotation.gif", dict(base, per=7000), 0, 21000, step=80)
