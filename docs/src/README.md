@@ -48,7 +48,8 @@ python3 scene.py -- cutout  cutout.png  cut     128 1400        # transparent ba
 
 Then `python3 docs/src/render_post.py hero.png docs/images/render-hero.jpg 1400` for each picture.
 
-The exploded animation is a handful of frames of the `explode` mode with the last value going
-from 0 to 1, joined into a GIF by `render_gif.py <frame dir> <out.gif>`.
+The exploded animation is 36 frames of the `explode` mode, 1440 px wide, with the last value
+going from 0 to 1 along a smoothstep curve, joined into an animated WebP by
+`render_anim.py <frame dir> docs/images/exploded.webp`.
 
 The Home Assistant mark in the architecture diagram is the path from [Simple Icons](https://simpleicons.org) (CC0).

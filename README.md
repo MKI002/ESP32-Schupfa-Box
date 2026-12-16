@@ -183,7 +183,7 @@ cycle. The API key needs write access, not the read-only key.
 ## Case
 
 <p align="center">
-  <img src="docs/images/exploded.gif" width="680" alt="Exploded view: screws, front plate, OLED, ESP32 board, body and antenna">
+  <img src="docs/images/exploded.webp" width="680" alt="Exploded view: screws, front plate, OLED, ESP32 board, body and antenna">
 </p>
 
 Two printed parts, no supports. The OLED sits behind a window at the top, a honeycomb vent
