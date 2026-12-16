@@ -24,6 +24,8 @@ substitutions:
   wake_watts: "10"
   idle_watts: "60"
   idle_minutes: "20"
+  # Seconds each display page stays before the next one slides in
+  page_seconds: "30"
 
 esphome:
   name: ${name}
@@ -619,8 +621,8 @@ display:
       if (!dm && dp == schupfa::Phase::MORNING) { morning(0, t - p0); return; }
       if (!dm && dp == schupfa::Phase::EVENING) { moon(0, true); return; }
 
-      // Pages change every 7 s with a smooth slide
-      const uint32_t PER = 7000, TR = 450;
+      // Pages change every ${page_seconds} s with a smooth slide
+      const uint32_t PER = ${page_seconds} * 1000, TR = 450;
       const int np = dm ? 6 : 3;
       const uint32_t ph = t % (PER * np);
       const int pg = ph / PER;

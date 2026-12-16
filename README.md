@@ -64,7 +64,7 @@ while Home Assistant is down. A small OLED shows what is going on without openin
 
 ## The display
 
-A 0.96" OLED with 128 x 64 pixels. During the day three pages rotate, 7 seconds each, with a
+A 0.96" OLED with 128 x 64 pixels. During the day three pages rotate, 30 seconds each, with a
 slide between them. The display follows the production day by itself: it wakes with the first
 watts in the morning and goes dark when the modules are done in the evening.
 

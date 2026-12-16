@@ -89,6 +89,7 @@ Options at the top of `schupfa-box.yaml`:
 | `name`, `friendly_name` | host name in the network (`esp32-schupfa-box`) and display name in Home Assistant (`ESP32 Schupfa Box`). Home Assistant builds the entity IDs from the display name: `sensor.esp32_schupfa_box_power` and so on |
 | `timezone` | for the clock and the PVOutput timestamps |
 | `wake_watts`, `idle_watts`, `idle_minutes` | when the display wakes and sleeps: watts above the night level that count as the first watts of the day (10), watts below which the box watches for the end of the day (60), minutes the power has to stay low and flat before it says good night (20) |
+| `page_seconds` | how long each display page stays before the next one slides in (30) |
 | `setup_ssid` | name of the setup hotspot |
 | `touch_pin` | pin for the optional touch wake |
 
