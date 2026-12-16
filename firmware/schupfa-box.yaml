@@ -310,6 +310,18 @@ binary_sensor:
     lambda: return id(pvo_failed);
 
 text_sensor:
+  # Time of the last successful upload. A text sensor keeps the exact second; a float sensor
+  # would round a Unix time to steps of about two minutes.
+  - platform: template
+    id: pvo_last_upload
+    name: "PVOutput last upload"
+    device_class: timestamp
+    entity_category: diagnostic
+    update_interval: never
+    lambda: |-
+      if (id(pvo_last) == 0) return {};
+      return ESPTime::from_epoch_utc(id(pvo_last)).strftime("%Y-%m-%dT%H:%M:%S+00:00");
+
   - platform: template
     name: "Day state"
     entity_category: diagnostic
@@ -345,17 +357,6 @@ sensor:
     name: "WiFi signal"
     update_interval: 60s
 
-  - platform: template
-    id: pvo_last_upload
-    name: "PVOutput last upload"
-    device_class: timestamp
-    entity_category: diagnostic
-    update_interval: never
-    lambda: |-
-      if (id(pvo_last) == 0) return NAN;
-      return (float) id(pvo_last);
-    accuracy_decimals: 0
-
   - platform: smabluetooth_solar
     id: sma_inverter
     update_interval: 10s
@@ -376,6 +377,9 @@ sensor:
     bluetooth_connection_status:
       id: bt
       name: "Bluetooth"
+    # Link quality as the inverter reports it (0-100 %), refreshed about every 5 minutes
+    sma_inverter_bluetooth_signal_strength:
+      name: "Bluetooth signal"
     phase_a:
       voltage: {id: u_l1, name: "Voltage L1"}
       current: {name: "Current L1"}

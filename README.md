@@ -168,8 +168,8 @@ and `sensor.esp32_schupfa_box_energy_today`.
 
 | Kind | Entities |
 | --- | --- |
-| Sensors | Power, Energy today, Energy total, voltage / current / power for L1 to L3, voltage / current / power for PV1 and PV2, Wi-Fi signal, PVOutput last upload |
-| Text sensors | Status, Bluetooth, Day state (Boot, Asleep, Morning, Awake, Evening) |
+| Sensors | Power, Energy today, Energy total, voltage / current / power for L1 to L3, voltage / current / power for PV1 and PV2, Wi-Fi signal, Bluetooth signal (0 to 100 %, as the inverter reports it) |
+| Text sensors | Status, Bluetooth, Day state (Boot, Asleep, Morning, Awake, Evening), PVOutput last upload |
 | Binary sensors | Touch, PVOutput upload (OK / Problem) |
 | Switches | the four display switches above |
 
