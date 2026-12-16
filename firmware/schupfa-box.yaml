@@ -47,10 +47,11 @@ esphome:
           schupfa::day().set_morning_day(id(morning_day));
 
 external_components:
+  # Copy of keerekeerweere/esphome_smabluetooth (14f2a44) that starts searching 60 minutes
+  # before sunrise and checks the clock every minute at night, see components/smabluetooth_solar
   - source:
-      type: git
-      url: https://github.com/keerekeerweere/esphome_smabluetooth
-      ref: 14f2a44ae06ce4e9bfa76b9ecd53f91f16c86fc4
+      type: local
+      path: components
     components: [smabluetooth_solar]
 
 esp32:

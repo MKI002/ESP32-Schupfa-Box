@@ -250,8 +250,9 @@ More in the [troubleshooting table](docs/SETUP.md#troubleshooting) of the setup 
 
 - [x] Firmware, Wi-Fi setup, Home Assistant integration, display and OTA updates run on the hardware
 - [x] Firmware in this repository builds in English and German
-- [ ] First daylight run at the inverter (Sunny Tripower TL, 2013). The Bluetooth component was tested by its author on a Sunny Boy 3000TL-20
-- [ ] PVOutput upload checked against a live system
+- [x] Daylight run at a Sunny Tripower TL from 2013: Bluetooth logon, all values, total energy matches the inverter display
+- [x] PVOutput upload checked against a live system
+- [ ] First full day: good night in the evening, morning search before sunrise
 - [ ] Case test print
 
 ## Repository layout
@@ -268,7 +269,9 @@ More in the [troubleshooting table](docs/SETUP.md#troubleshooting) of the setup 
 ## Credits
 
 - [esphome_smabluetooth](https://github.com/keerekeerweere/esphome_smabluetooth) by keerekeerweere
-  does the actual SMA Bluetooth protocol work.
+  does the actual SMA Bluetooth protocol work. The firmware ships a lightly patched copy in
+  [`firmware/components/`](firmware/components/smabluetooth_solar) that starts the morning search
+  60 minutes before sunrise and retries calmly every 30 seconds.
 - [ESPHome](https://esphome.io) and [Home Assistant](https://www.home-assistant.io).
 
 ## License
