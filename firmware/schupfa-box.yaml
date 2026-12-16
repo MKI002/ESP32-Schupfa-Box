@@ -301,9 +301,10 @@ binary_sensor:
       - lambda: |-
           if (id(touch_only).state) id(awake_until) = millis() + 60000;
 
+  # "OK" while uploads work, "Problem" after a failed upload (device class problem)
   - platform: template
     id: pvo_problem
-    name: "PVOutput upload failed"
+    name: "PVOutput upload"
     device_class: problem
     entity_category: diagnostic
     lambda: return id(pvo_failed);
