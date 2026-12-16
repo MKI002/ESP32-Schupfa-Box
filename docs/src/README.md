@@ -44,6 +44,8 @@ python3 scene.py -- closed  wall.png    wall    128 1800
 python3 scene.py -- open    open.png    open    128 1800
 python3 scene.py -- explode exploded.png explode 128 2000 1     # last value: 0 = assembled, 1 = fully exploded
 python3 scene.py -- cutout  cutout.png  cut     128 1400        # transparent background, for the banner
+python3 scene.py -- nuts    step-nuts.png nuts  128 1400        # assembly step 1: M3 nut into its side slot
+python3 scene.py -- oled    step-oled.png oled  128 1400        # assembly step 2: OLED onto the front plate
 ```
 
 Then `python3 docs/src/render_post.py hero.png docs/images/render-hero.jpg 1400` for each picture.

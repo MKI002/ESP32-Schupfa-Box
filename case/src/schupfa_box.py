@@ -28,6 +28,8 @@ body = XZ().rect(X, Z, centered=False).extrude(-(Y - FT)).translate((0, FT, 0)).
 inner = XZ().rect(X - 2 * W, Z - 2 * W, centered=False).extrude(-(Y - FT - W)).translate((W, FT, W)).edges("|Y").fillet(1.2)
 body = body.cut(inner)
 BOSS = [(5, 5), (X - 5, 5), (5, Z - 5), (X - 5, Z - 5)]
+NUT_W, NUT_C, NUT_T = 5.8, 3.3, 2.7   # M3 nut slot: width (nut 5.5 across flats), closed end from the axis (corners 3.18), thickness (nut 2.4)
+NUT_Y = FT + 3.2                       # front face of the slot: 3.2 mm of post in front of the nut
 for (x, z) in BOSS:
     b = XZ().center(x, z).circle(3.4).extrude(-8).translate((0, FT, 0))
     # 45 degree support cone towards the back wall (prints without supports)
@@ -39,9 +41,12 @@ for (x, z) in BOSS:
     cz0, cz1 = (W - 0.5, z) if z < Z / 2 else (z, Z - W + 0.5)
     b = b.union(cq.Workplane("XY").box(cx1 - cx0, 8, cz1 - cz0, centered=False).translate((cx0, FT, cz0)))
     body = body.union(b)
-    body = body.cut(XZ().center(x, z).circle(1.7).extrude(-8.6).translate((0, FT - 0.1, 0)))        # M3 clearance
-    body = body.cut(XZ().center(x, z).polygon(6, 6.5).extrude(-2.8).translate((0, FT + 8 - 2.8, 0)))  # M3 nut trap (from behind)
-    body = body.cut(XZ().center(x, z).polygon(6, 6.5).extrude(-2).translate((0, FT + 8, 0)))          # nut insertion path
+    body = body.cut(XZ().center(x, z).circle(1.7).extrude(-10.6).translate((0, FT - 0.1, 0)))       # M3 clearance, room for the screw tip
+    # M3 nut slot, open towards the inside of the box: the nut slides in sideways (flats up and down),
+    # is held front and back, cannot turn, and the screw from the front pulls it against the front face.
+    sx = 1 if x < X / 2 else -1                                   # direction to the inside
+    x0, x1 = sorted((x - sx * NUT_C, x + sx * 6.0))
+    body = body.cut(cq.Workplane("XY").box(x1 - x0, NUT_T, NUT_W, centered=False).translate((x0, NUT_Y, z - NUT_W / 2)))
 # USB-C opening in the bottom: receptacle sits on the wall side of the upside-down board
 body = body.cut(cq.Workplane("XY").center(X / 2, PB + 1.6).rect(13.5, 7.6).extrude(W + 2).translate((0, 0, -1)).edges("|Z").fillet(2.5))
 # SMA bulkhead hole, right side, in front of the pin tips

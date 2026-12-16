@@ -188,7 +188,7 @@ cycle. The API key needs write access, not the read-only key.
 
 Two printed parts, no supports. The OLED sits behind a window at the top, a honeycomb vent
 below it, the antenna leaves on the right and USB-C at the bottom. STL files, print settings
-and assembly steps are in **[case/](case/README.md)**.
+and the assembly in four pictures are in **[case/](case/README.md#assembly)**.
 
 <table>
   <tr>

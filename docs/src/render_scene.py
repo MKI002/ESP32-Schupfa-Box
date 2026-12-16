@@ -1,5 +1,6 @@
 """Blender (bpy) scene for the Schupfa-Box renders.
-Usage: python scene.py -- <mode: closed|open|explode> <out.png> <camera> <samples> <width>
+Usage: python scene.py -- <mode: closed|open|explode|nuts|oled> <out.png> <camera> <samples> <width>
+(nuts and oled are the assembly step pictures, use them with the camera of the same name)
 """
 import bpy, bmesh, math, sys, os
 from mathutils import Vector
@@ -16,6 +17,7 @@ sc=bpy.context.scene
 M=0.001
 X,Y,Z=36,32,95
 OPEN=MODE=='open'; EXPL=MODE=='explode'; CUT=MODE=='cutout'
+STEP=MODE in ('nuts','oled')       # assembly step pictures: studio backdrop, only the parts of that step
 
 # ------------------------------------------------------------------ materials
 def mat(name,col,rough=0.5,metal=0.0,coat=0.0,coat_rough=0.05,spec=None):
@@ -135,7 +137,7 @@ class Group:
     def move(s,dx=0,dy=0,dz=0): s.e.location=(s.e.location.x+dx*M,s.e.location.y+dy*M,s.e.location.z+dz*M)
 
 # ------------------------------------------------------------------ case
-imp(os.path.join(HERE,'body.stl'),PLA)
+BODY=imp(os.path.join(HERE,'body.stl'),PLA)
 with Group('front') as G_front:
     imp(os.path.join(HERE,'front.stl'),PLAF)
 wcx,wcz=X/2,Z-26.5
@@ -171,17 +173,19 @@ def hexnut(af,th,hole):
     rc=af/math.sqrt(3); h=th/2; ri=hole/2; o=cyl((0,0,0),'y',rc,th+0.2,SCREW,verts=6,flat=True)
     ring=[(ri+0.18,-h),(rc-0.45,-h),(rc-0.08,-h+0.3),(rc-0.08,h-0.3),(rc-0.45,h),(ri+0.18,h),(ri,h-0.18),(ri,-h+0.18),(ri+0.18,-h)]
     boolean(o,lathe(ring,(0,0,0),'y',SCREW,n=96),'INTERSECT'); smooth(o,25); return o
-def place(proto,pts,rot=0.0,y=0.0):
+def place(proto,pts,rot=0.0,y=0.0,spin=True):
     out=[]
     for i,(x,z) in enumerate(pts):
         o=proto if i==0 else proto.copy()
         if i: bpy.context.collection.objects.link(o)
-        o.location=(x*M,y*M,z*M); o.rotation_euler=(0,math.radians(17+i*47+rot),0); out.append(o)
+        o.location=(x*M,y*M,z*M); o.rotation_euler=(0,math.radians((17+i*47 if spin else 0)+rot),0); out.append(o)
     return out
 with Group('m3') as G_m3: place(screw(3.0,1.5,12,2.0,1.6,0.5),BOSS)               # M3 x 12 countersunk
 with Group('m2') as G_m2: place(screw(1.9,1.0,8,1.3,1.05,0.4),OH,rot=20)          # M2 x 8 countersunk
-with Group('n3') as G_n3: place(hexnut(5.5,2.4,2.5),BOSS,rot=9,y=8.8)             # M3 nuts in the traps of the corner posts
-with Group('n2') as G_n2: place(hexnut(4.0,1.6,1.6),OH,rot=31,y=5.65)             # M2 nuts behind the OLED board
+NUT_Y=2.2+3.2+1.2                                                                 # M3 nut pulled against the front face of its slot
+with Group('n3') as G_n3: N3=place(hexnut(5.5,2.4,2.5),BOSS,y=NUT_Y,spin=False)   # M3 nuts in the side slots, flats up and down
+INWARD=[1 if x<X/2 else -1 for x,z in BOSS]
+with Group('n2') as G_n2: N2=place(hexnut(4.0,1.6,1.6),OH,rot=31,y=5.65)          # M2 nuts behind the OLED board
 
 # ------------------------------------------------------------------ OLED module
 with Group('oled') as G_oled:
@@ -202,7 +206,7 @@ with Group('oled') as G_oled:
         box(x-0.32,2.9,wcz+12.4-0.32,x+0.32,13.4,wcz+12.4+0.32,GOLD)
         lathe([(0,3.0),(0.75,3.25),(0.9,3.65)],(x,0,wcz+12.4),'y',TIN,n=24)   # solder joints on the glass side
     box(wcx-5.08,4.85,wcz+11.13,wcx+5.08,7.35,wcz+13.67,PLAST,bevel=0.15,seg=1)
-    if not EXPL:
+    if not EXPL and not STEP:
         for i in range(4):
             x=wcx-3.81+i*2.54; box(x-1.22,7.35,wcz+11.18,x+1.22,21.35,wcz+13.62,PLAST,bevel=0.2,seg=2)
 
@@ -226,7 +230,7 @@ with Group('esp') as G_esp:
             lathe([(0.34,PB+0.9),(0.55,PB+0.25),(0.85,PB)],(side,0,z),'y',TIN,n=16)
 # jumper wires in the colours of the wiring diagram: GND black, SCL orange, SDA blue, VCC red
 WIRES=[]; wire_cols=[(0.02,0.02,0.02),(0.80,0.36,0.02),(0.02,0.16,0.70),(0.55,0.02,0.02)]; wire_slot=[0,2,3,1]
-if not EXPL:
+if not EXPL and not STEP:
     need=[(bx0+1.27,18),(bx0+1.27,16),(bx0+1.27,13),(bx1-1.27,18)]
     for k,(xx,i) in enumerate(need):
         z=bz0+1.27+i*2.54
@@ -270,7 +274,7 @@ with Group('antenna') as G_ant:
 # ------------------------------------------------------------------ USB-C cable
 UY=PB+1.63
 with Group('cable') as G_cable:
-    if not EXPL and not CUT:
+    if not EXPL and not CUT and not STEP:
         box(X/2-4.17,UY-1.28,-3.5,X/2+4.17,UY+1.28,3.0,STEEL,bevel=1.2,seg=4)
         box(X/2-6.1,UY-3.3,-23.5,X/2+6.1,UY+3.3,-1.8,CABLE,bevel=2.2,seg=6)
         prof=[(0,-23.3),(3.3,-23.3)]; z=-23.6
@@ -280,7 +284,7 @@ with Group('cable') as G_cable:
         curve([(X/2,UY,z+1),(X/2,UY+0.6,z-25),(X/2+3,UY+1.5,z-70),(X/2+9,UY+1.8,z-150),(X/2+10,UY+1.9,z-320)],1.75,CABLE)
 
 # ------------------------------------------------------------------ wall + light switch
-if EXPL:
+if EXPL or STEP:
     bpy.ops.mesh.primitive_plane_add(size=14,location=(0,0.22,0.05),rotation=(math.radians(90),0,0)); setmat(bpy.context.object,mat('backdrop',(0.60,0.61,0.63),rough=0.95))
 elif not CUT:
     bpy.ops.mesh.primitive_plane_add(size=3,location=(0,(Y+0.01)*M,0.05),rotation=(math.radians(90),0,0)); setmat(bpy.context.object,WALL)
@@ -294,9 +298,21 @@ elif not CUT:
 hinge=bpy.data.objects.new('hinge',None); bpy.context.collection.objects.link(hinge)
 for g in (G_front,G_oled,G_m3,G_m2,G_n2): g.e.parent=hinge
 if OPEN: hinge.rotation_euler=(0,0,math.radians(-118)); hinge.location=(-4*M,-3*M,0)
+def hide(*groups):
+    for g in groups:
+        for o in [g.e]+list(g.e.children_recursive): o.hide_render=True
+if MODE=='nuts':        # step 1: empty body, a nut half way into the side slot of the lower left post
+    hide(G_front,G_oled,G_m3,G_m2,G_n2,G_esp,G_sma,G_ant,G_cable)
+    for o,d,s in zip(N3,INWARD,(3.2,0,0,0)): o.location.x+=d*s*M
+if MODE=='oled':        # step 2: front plate turned round, OLED on it, two M2 nuts on, two coming
+    hide(G_esp,G_sma,G_ant,G_cable,G_m3,G_n3)
+    BODY.hide_render=True
+    hinge.rotation_euler=(0,0,math.radians(180)); hinge.location=(X*M,0,0)
+    for o,s in zip(N2,(0,11,0,7)): o.location.y+=s*M
 if EXPL:
     G_esp.move(dy=-50*EXF); G_oled.move(dy=-92*EXF); G_front.move(dy=-116*EXF); G_m2.move(dy=-142*EXF); G_m3.move(dy=-142*EXF)
-    G_n2.move(dy=-76*EXF); G_n3.move(dy=-24*EXF)
+    G_n2.move(dy=-76*EXF)
+    for o,d in zip(N3,INWARD): o.location.x+=d*11*EXF*M             # M3 nuts slid out of their side slots
     G_ant.move(dx=18*EXF)
 bpy.context.view_layer.update()
 for a,bp,k in WIRES:
@@ -312,17 +328,19 @@ CAMS={'hero':((205,-335,92),(31,8,52),82,4.0,1.25),
       'explode':((470,-300,150),(30,-62,58),72,32,0.625),
       'cut':((215,-330,120),(36,8,62),80,8,1.25),
       'macro':((150,-150,62),(48,6,26),90,5.6,0.75),
-      'front':((40,-420,60),(26,5,60),85,5.6,0.75)}
+      'front':((40,-420,60),(26,5,60),85,5.6,0.75),
+      'nuts':((46,-40,42),(8,6,5.5),50,8,0.75),
+      'oled':((125,-150,135),(18,-5,68),78,11,0.75)}
 loc,tgt,lens,fstop,ASPECT=CAMS[CAM]; loc=Vector(loc)*M; tgt=Vector(tgt)*M
-bpy.ops.object.camera_add(location=loc); cam=bpy.context.object; cam.data.lens=lens
+bpy.ops.object.camera_add(location=loc); cam=bpy.context.object; cam.data.lens=lens; cam.data.clip_start=0.005
 d=tgt-loc; cam.rotation_euler=d.to_track_quat('-Z','Y').to_euler(); sc.camera=cam
-cam.data.dof.use_dof=True; cam.data.dof.focus_distance=(Vector((X/2,0,60))*M-loc).length if not EXPL else d.length; cam.data.dof.aperture_fstop=fstop
+cam.data.dof.use_dof=True; cam.data.dof.focus_distance=(Vector((X/2,0,60))*M-loc).length if not (EXPL or STEP) else d.length; cam.data.dof.aperture_fstop=fstop
 def area(loc,size,power,col=(1,1,1),tgt=(0.0,0.0,0.05)):
     bpy.ops.object.light_add(type='AREA',location=loc); l=bpy.context.object; l.data.size=size; l.data.energy=power; l.data.color=col
     dd=Vector(tgt)-Vector(loc); l.rotation_euler=dd.to_track_quat('-Z','Y').to_euler()
 area((-0.55,-0.45,0.50),0.55,26,(1.0,0.96,0.90))        # window from the upper left
 area((0.50,-0.35,0.05),0.40,5,(0.88,0.93,1.0))          # cool fill from the right
-if EXPL:
+if EXPL or STEP:
     area((0.45,-0.10,0.30),0.5,6,(1,1,1),tgt=(0.02,-0.06,0.05))
     area((0.9,-1.3,0.8),2.0,95,(1,1,1),tgt=(-0.4,0.22,0.1))      # even light on the backdrop
 if OPEN: area((0.10,-0.16,0.07),0.10,0.6,(1,0.97,0.92),tgt=(0.018,0.015,0.035))

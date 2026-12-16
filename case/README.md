@@ -41,25 +41,57 @@ Roughly 40 minutes for the front and 2.5 hours for the body, about 35 g of filam
 | Qty | Part | Where |
 | --- | --- | --- |
 | 4 | M3 x 12 countersunk screw | front plate into the body |
-| 4 | M3 hex nut | pressed into the traps in the corner posts (from behind) |
+| 4 | M3 hex nut | slid into the side slots of the corner posts |
 | 4 | M2 x 8 countersunk screw | OLED onto the front plate |
 | 4 | M2 hex nut | behind the OLED |
 | 2 | 3 - 3.5 mm countersunk wood screw + wall plug | wall mounting (heads inside the case) |
 
+A small screwdriver is all the tooling you need. Nothing has to be held from inside a closed box:
+the M3 nuts go in before anything else and stay there on their own.
+
 ## Assembly
 
-![Case opened: OLED on the front plate, ESP32 in the body, four jumper wires](../docs/images/render-open.jpg)
+<table>
+  <tr>
+    <td width="50%"><img src="../docs/images/step-nuts.jpg" alt="An M3 nut sliding sideways into the slot of a corner post"></td>
+    <td width="50%"><img src="../docs/images/step-oled.jpg" alt="Back of the front plate: OLED on the plate, M2 nuts going onto the screw tips"></td>
+  </tr>
+  <tr>
+    <td><b>1</b> &nbsp;M3 nuts into the side slots</td>
+    <td><b>2</b> &nbsp;OLED onto the front plate</td>
+  </tr>
+  <tr>
+    <td><img src="../docs/images/render-open.jpg" alt="Case opened: OLED on the front plate, ESP32 in the body, four jumper wires"></td>
+    <td><img src="../docs/images/render-hero.jpg" alt="The closed box on the wall"></td>
+  </tr>
+  <tr>
+    <td><b>3</b> &nbsp;Board, antenna and wires in</td>
+    <td><b>4</b> &nbsp;Front on, four screws, done</td>
+  </tr>
+</table>
 
-1. Press the four M3 nuts into the hexagonal traps in the corner posts of the body.
-2. Screw the body to the wall through the two holes near the top.
-3. Mount the OLED on the front plate with the M2 screws, glass towards the window. The four
-   solder joints of the pin header go into the small pocket above the window.
-4. Push the SMA bulkhead of the antenna pigtail through the hole on the right and tighten its nut.
-   Click the small U.FL (IPEX) end onto the ESP32 module.
-5. Slide the ESP32 board in from the front, USB-C down, RF shield towards the wall, between the
-   lower and upper stops. A strip of thin double-sided foam tape behind the shield keeps it in place.
-6. Plug in the four jumper wires (see the wiring diagram in the main README).
-7. Close the front with the four M3 x 12 screws and screw on the antenna.
+1. **M3 nuts.** Lay the body on its back. Each of the four corner posts has a slot that opens
+   towards the inside of the box. Put a nut on the floor (or the top wall) next to the post, flats
+   up and down, and push it sideways into the slot with a fingertip or a small screwdriver until it
+   stops. Looking through the hole from the front, you see the thread centred in it. The slot
+   holds the nut front and back and does not let it turn, so you never have to hold it later: the
+   screw from the front simply pulls it tight. If a nut is loose on your printer, a dab of glue
+   stick keeps it in place until the front goes on.
+2. **Wall.** Screw the body to the wall through the two holes near the top (heads inside).
+3. **OLED.** Push the four M2 screws through the front plate from the visible side and lay the
+   plate face down on the table; the flat countersunk heads rest on the table and stay put. Set
+   the OLED over the screw tips, glass down, so the four solder joints of the pin header drop into
+   the small pocket above the window. Spin a nut onto each tip by hand, then turn the plate over
+   and tighten each screw with the screwdriver while a finger holds its nut. Snug is enough, the
+   glass does not like force.
+4. **Antenna.** Push the SMA bulkhead of the pigtail through the hole on the right and tighten its
+   nut. Click the small U.FL (IPEX) end onto the ESP32 module.
+5. **Board.** Slide the ESP32 board in from the front, USB-C down, RF shield towards the wall,
+   between the lower and upper stops. A strip of thin double-sided foam tape behind the shield
+   keeps it in place.
+6. **Wires.** Plug in the four jumper wires (see the wiring diagram in the main README).
+7. **Close.** Fold the wires in, put the front plate on and drive the four M3 x 12 screws into the
+   nuts. Stop when the heads sit flush; PLA does not need more. Screw on the antenna.
 
 ## Changing the design
 
