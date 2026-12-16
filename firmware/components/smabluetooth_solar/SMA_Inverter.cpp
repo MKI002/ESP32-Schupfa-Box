@@ -104,7 +104,9 @@ bool ESP32_SMA_Inverter::is_nighttime() const {
     float decl_rad  = -23.45f * ((float)M_PI / 180.0f)
                       * cosf(2.0f * (float)M_PI * (day_of_year + 10) / 365.0f);
 
-    float cos_ha = -tanf(lat_rad) * tanf(decl_rad);
+    // schupfa-box: sun 0.833 deg below the horizon (refraction + disc), like the published sunrise times
+    float cos_ha = (sinf(-0.833f * (float)M_PI / 180.0f) - sinf(lat_rad) * sinf(decl_rad))
+                   / (cosf(lat_rad) * cosf(decl_rad));
     if (cos_ha >= 1.0f) return true;   // polar night
     if (cos_ha <= -1.0f) return false; // midnight sun
 
