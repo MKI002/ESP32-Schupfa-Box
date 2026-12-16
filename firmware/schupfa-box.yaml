@@ -613,18 +613,16 @@ display:
         }
         if (isnan(r)) it.print(ox + 20, 36, id(f_small), L("WiFi", "WLAN"));
         else it.printf(ox + 20, 36, id(f_small), "%s %.0f dBm", L("WiFi", "WLAN"), r);
-        it.image(ox, 51, id(i_bt));
-        // Bluetooth like the Wi-Fi row: link state, signal in % as the inverter reports it, four bars
+        // Bluetooth row built like the Wi-Fi row: four bars on the left, then "BT 71 %"
+        // (signal as the inverter reports it) or the link state while there is no value
         float q = dm ? 74.0f : (conn ? id(bt_sig).state : NAN);
-        if (isnan(q)) it.printf(ox + 20, 51, id(f_small), "%.16s", dm ? "Connected" : (bts.empty() ? "-" : bts.c_str()));
-        else {
-          it.printf(ox + 20, 51, id(f_small), "BT %.0f %%", q);
-          int qb = q > 75 ? 4 : q > 50 ? 3 : q > 25 ? 2 : 1;
-          for (int i = 0; i < 4; i++) {
-            int bh = 3 + i * 2, bx = ox + 102 + i * 4, by = 62 - bh;
-            if (i < qb) it.filled_rectangle(bx, by, 3, bh); else it.rectangle(bx, by, 3, bh);
-          }
+        int qb = isnan(q) ? 0 : q > 75 ? 4 : q > 50 ? 3 : q > 25 ? 2 : 1;
+        for (int i = 0; i < 4; i++) {
+          int bh = 3 + i * 3, bx = ox + i * 4, by = 62 - bh;
+          if (i < qb) it.filled_rectangle(bx, by, 3, bh); else it.rectangle(bx, by, 3, bh);
         }
+        if (isnan(q)) it.printf(ox + 20, 51, id(f_small), "BT %.12s", bts.empty() ? "-" : bts.c_str());
+        else it.printf(ox + 20, 51, id(f_small), "BT %.0f %%", q);
         if (conn && (t / 500) % 2) it.filled_circle(ox + 124, 57, 2);
       };
 
