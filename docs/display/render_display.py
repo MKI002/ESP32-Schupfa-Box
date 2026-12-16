@@ -278,15 +278,12 @@ def frame(d, t, st):
             by = 47 - bh
             (d.frect if i < bars else d.rect)(bx, by, 3, bh)
         d.text(ox + 20, 36, "f_small", L("WiFi", "WLAN") if math.isnan(r) else "%s %.0f dBm" % (L("WiFi", "WLAN"), r))
-        d.image(ox, 51, "i_bt")
         q = 74.0 if dm else (st.get("bt_sig", 74.0) if conn else float("nan"))
-        if math.isnan(q): d.text(ox + 20, 51, "f_small", ("Connected" if dm else (bts or "-"))[:16])
-        else:
-            d.text(ox + 20, 51, "f_small", "BT %.0f %%" % q)
-            qb = 4 if q > 75 else 3 if q > 50 else 2 if q > 25 else 1
-            for i in range(4):
-                bh, bx = 3 + i * 2, ox + 102 + i * 4
-                (d.frect if i < qb else d.rect)(bx, 62 - bh, 3, bh)
+        qb = 0 if math.isnan(q) else 4 if q > 75 else 3 if q > 50 else 2 if q > 25 else 1
+        for i in range(4):
+            bh, bx = 3 + i * 3, ox + i * 4
+            (d.frect if i < qb else d.rect)(bx, 62 - bh, 3, bh)
+        d.text(ox + 20, 51, "f_small", ("BT " + (bts or "-")[:12]) if math.isnan(q) else "BT %.0f %%" % q)
         if conn and (t // 500) % 2: d.fcircle(ox + 124, 57, 2)
 
     if "page" in st:  # render one page without rotation
