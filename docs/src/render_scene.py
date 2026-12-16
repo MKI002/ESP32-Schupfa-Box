@@ -312,7 +312,8 @@ if MODE=='oled':        # step 2: front plate turned round, OLED on it, two M2 n
 if EXPL:
     G_esp.move(dy=-50*EXF); G_oled.move(dy=-92*EXF); G_front.move(dy=-116*EXF); G_m2.move(dy=-142*EXF); G_m3.move(dy=-142*EXF)
     G_n2.move(dy=-76*EXF)
-    for o,d in zip(N3,INWARD): o.location.x+=d*11*EXF*M             # M3 nuts slid out of their side slots
+    s1=min(1.0,EXF/0.4); s2=max(0.0,(EXF-0.4)/0.6)                   # M3 nuts: first out of their side slots, then forward
+    for o,d in zip(N3,INWARD): o.location.x+=d*6.5*s1*M; o.location.y-=11*s2*M
     G_ant.move(dx=18*EXF)
 bpy.context.view_layer.update()
 for a,bp,k in WIRES:
