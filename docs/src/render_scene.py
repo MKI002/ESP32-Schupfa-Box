@@ -188,7 +188,11 @@ with Group('oled') as G_oled:
     box(wcx-13.35,2.2,wcz-9.63,wcx+13.35,3.65,wcz+9.63,GLASS)
     bpy.ops.mesh.primitive_plane_add(size=1,location=(wcx*M,2.19*M,wcz*M),rotation=(math.radians(90),0,0)); o=bpy.context.object
     o.scale=(21.74*M,10.87*M,1); setmat(o,om)
-    box(wcx-13.9,3.65,wcz-13.9,wcx+13.9,4.85,wcz+13.9,OLEDPCB,bevel=0.15,seg=1)
+    pcb=box(wcx-13.9,3.65,wcz-13.9,wcx+13.9,4.85,wcz+13.9,OLEDPCB)
+    for x,z in OH:                                                     # M2 mounting holes with tinned rings
+        boolean(pcb,cyl((x,4.25,z),'y',1.1,3,OLEDPCB,verts=40),'DIFFERENCE')
+        lathe([(1.1,3.62),(1.85,3.62),(1.85,4.88),(1.1,4.88),(1.1,3.62)],(x,0,z),'y',TIN,n=48)
+    bv=pcb.modifiers.new('b','BEVEL'); bv.width=0.15*M; bv.segments=1; smooth(pcb,50)
     box(wcx-6,3.3,wcz-13.2,wcx+6,3.65,wcz-9.6,FPC)                     # flex tail folded round the lower edge
     box(wcx-6,4.85,wcz-13.2,wcx+6,5.0,wcz-6.5,FPC)
     box(wcx-3.2,4.85,wcz-3.5,wcx+3.2,5.75,wcz+1.5,PLAST)                # regulator / passives
