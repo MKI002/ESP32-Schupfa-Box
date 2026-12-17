@@ -40,25 +40,27 @@ card(264,110,190,210); cx=359
 a(f'<g transform="translate({cx-30},{132})"><rect x="0" y="0" width="60" height="84" rx="7" fill="#1a2c52" stroke="#c8d3e6" stroke-width="2"/><rect x="11" y="12" width="38" height="20" rx="3" fill="#0a1020" stroke="#7384a6"/><path d="M16 26 L24 20 L30 23 L43 16" fill="none" stroke="#f4b740" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="45" r="3" fill="#3ddc84"/><path d="M14 60 H46 M14 67 H46 M14 74 H46" stroke="#7384a6" stroke-width="2" stroke-linecap="round"/></g>')
 label(cx,262,"SMA inverter","Sunny Boy / Tripower,","Bluetooth only")
 # ---- box
+# Home Assistant mark: path from Simple Icons (CC0), 24 x 24 units
+HA_PATH="M22.939 10.627 13.061.749a1.505 1.505 0 0 0-2.121 0l-9.879 9.878C.478 11.21 0 12.363 0 13.187v9c0 .826.675 1.5 1.5 1.5h9.227l-4.063-4.062a2.034 2.034 0 0 1-.664.113c-1.13 0-2.05-.92-2.05-2.05s.92-2.05 2.05-2.05 2.05.92 2.05 2.05c0 .233-.041.456-.113.665l3.163 3.163V9.928a2.05 2.05 0 0 1-1.15-1.84c0-1.13.92-2.05 2.05-2.05s2.05.92 2.05 2.05a2.05 2.05 0 0 1-1.15 1.84v8.127l3.146-3.146A2.051 2.051 0 0 1 18 12.239c1.13 0 2.05.92 2.05 2.05s-.92 2.05-2.05 2.05c-.25 0-.488-.047-.709-.13L12.9 20.602v3.088h9.6c.825 0 1.5-.675 1.5-1.5v-9c0-.825-.477-1.977-1.061-2.561z"
 card(606,74,228,282,hi=True); cx=720
 bx,by=cx-24,96
 a(f'<g><rect x="{bx}" y="{by}" width="48" height="126" rx="6" fill="url(#box)" stroke="#6ea8ff" stroke-width="1.5"/>')
 for (sx,sy) in ((7,7),(41,7),(7,119),(41,119)): a(f'<circle cx="{bx+sx}" cy="{by+sy}" r="2.6" fill="#0a1020"/>')
 a(f'<rect x="{bx+8}" y="{by+24}" width="32" height="18" rx="2" fill="#03060c" stroke="#0a1020"/><g class="px" fill="#fff"><circle cx="{bx+14}" cy="{by+31}" r="2.6"/><rect x="{bx+20}" y="{by+28}" width="16" height="3.4"/><rect x="{bx+20}" y="{by+34}" width="11" height="2"/><rect x="{bx+11}" y="{by+38}" width="26" height="1.6"/></g>')
-r=4.1
-for j in range(6):
+r=3.85                                  # case scale: 48 px = 36 mm; five rows of the honeycomb vent
+for j in range(5):
     n=3 if j%2==0 else 4
     for i in range(n):
-        hx=bx+24+(i-(n-1)/2)*8.6; hy=by+62+j*7.5
+        hx=bx+24+(i-(n-1)/2)*8.27; hy=by+81.5+j*7.16
         pts=" ".join(f"{hx+r*math.cos(math.radians(90+60*k)):.1f},{hy+r*math.sin(math.radians(90+60*k)):.1f}" for k in range(6))
         a(f'<polygon points="{pts}" fill="#060b16"/>')
+# Home Assistant logo engraved between display and vent (16 mm wide on the case)
+a(f'<g transform="translate({bx+24-10.5:.2f},{by+61-10.3:.2f}) scale(0.875)"><path d="{HA_PATH}" fill="#0c2250" stroke="#0a1a3d" stroke-width=".6"/></g>')
 a(f'<rect x="{bx+48}" y="{by+96}" width="12" height="7" rx="1.5" fill="#d9b24a"/><path d="M{bx+66} {by+101} V{by-8}" stroke="#0b0f18" stroke-width="9" stroke-linecap="round"/><path d="M{bx+66} {by+101} V{by-8}" stroke="#2a3246" stroke-width="7" stroke-linecap="round"/><rect x="{bx+58}" y="{by+94}" width="12" height="11" rx="3" fill="#2a3246"/></g>')
 label(cx,262,"Schupfa Box","ESP32 + OLED + ESPHome","sits next to the inverter")
 a(f'<rect x="{cx-72}" y="{316}" width="144" height="26" rx="13" fill="#0a1020" stroke="#22314f"/><text x="{cx}" y="{333}" text-anchor="middle" font-size="13" font-weight="600" fill="#9db4dc">5 V over USB-C</text>')
 # ---- Home Assistant
 card(966,40,206,164); cx=1069
-# Home Assistant mark: path from Simple Icons (CC0), 24 x 24 units
-HA_PATH="M22.939 10.627 13.061.749a1.505 1.505 0 0 0-2.121 0l-9.879 9.878C.478 11.21 0 12.363 0 13.187v9c0 .826.675 1.5 1.5 1.5h9.227l-4.063-4.062a2.034 2.034 0 0 1-.664.113c-1.13 0-2.05-.92-2.05-2.05s.92-2.05 2.05-2.05 2.05.92 2.05 2.05c0 .233-.041.456-.113.665l3.163 3.163V9.928a2.05 2.05 0 0 1-1.15-1.84c0-1.13.92-2.05 2.05-2.05s2.05.92 2.05 2.05a2.05 2.05 0 0 1-1.15 1.84v8.127l3.146-3.146A2.051 2.051 0 0 1 18 12.239c1.13 0 2.05.92 2.05 2.05s-.92 2.05-2.05 2.05c-.25 0-.488-.047-.709-.13L12.9 20.602v3.088h9.6c.825 0 1.5-.675 1.5-1.5v-9c0-.825-.477-1.977-1.061-2.561z"
 a(f'<g transform="translate({cx-29},{58}) scale(2.4167)"><path d="{HA_PATH}" fill="#18bcf2"/></g>')
 label(cx,150,"Home Assistant","native ESPHome API")
 # ---- PVOutput
