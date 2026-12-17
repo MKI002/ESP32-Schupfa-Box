@@ -14,7 +14,7 @@ OUT=sys.argv[1]
 sys.argv=["schupfa_box.py",tempfile.mkdtemp()]
 g=runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)),"schupfa_box.py"))
 body,fp=g["body"],g["fp"]; X,Y,Z,PB,PF,BZ,PL,FT,W=[g[k] for k in ("X","Y","Z","PB","PF","BZ","PL","FT","W")]
-wcz=g["wcz"]
+wcz=g["wcz"]; ocz,OHX,OHZ,OSO,BI,WW,WH,WX,WZ=[g[k] for k in ("ocz","OHX","OHZ","OSO","BI","WW","WH","WALL_X","WALL_Z")]
 import cadquery as cq
 from OCP.HLRBRep import HLRBRep_Algo, HLRBRep_HLRToShape
 from OCP.HLRAlgo import HLRAlgo_Projector
@@ -111,14 +111,14 @@ CL=(0,(8,2,1.5,2))
 # ---------- FRONT ----------
 draw("front",0,0,hidden=False)
 hdim(0,X,Z+16,"36",Z,Z)
-hdim(5,X-5,Z+8,"26",Z-5,Z-5)
+hdim(BI,X-BI,Z+8,"%g"%round(X-2*BI,1),Z-BI,Z-BI)
 vdim(0,Z,-26,"95",0,0)
-vdim(5,Z-5,-17,"85",5,5)
+vdim(BI,Z-BI,-17,"%g"%round(Z-2*BI,1),BI,BI)
 vdim(0,wcz,-8,"68.5 (window centre)",0,None)
 ax.plot([-9.2,X/2-11.5],[wcz,wcz],color=DIM,lw=0.4,ls=CL)
-note((X/2+11.5,wcz+6.25),(X+5,74),"display window 23 x 12.5")
-note((X/2+11.9,wcz+11.65),(X+5,83),"4x M2 countersunk (OLED)\nhole pattern 23.8 x 23.3")
-note((X-5,Z-5),(X+5,92.5),"4x M3 countersunk\n5 from the edges")
+note((X/2+WW/2,wcz+WH/2),(X+5,72),"display window %g x %g"%(WW,WH))
+note((X/2+OHX/2,ocz+OHZ/2),(X+5,82),"4x M2 countersunk (OLED)\nhole pattern %g x %g,\ncentred 2.0 below the window"%(OHX,OHZ))
+note((X-BI,Z-BI),(X+5,93),"4x M3 countersunk\n%g from the edges"%BI)
 note((X/2+9.3,24),(X+5,24),"honeycomb vent\n5.0 across flats, 1.2 web\n%d cells" % len(g["cells"]))
 note((X/2+5.5,g["LOGO_Z"]),(X+5,49),"Home Assistant logo\nengraved 0.6, 16 wide")
 note((X-0.9,0.9),(X+5,3),"R3")
@@ -136,7 +136,7 @@ vdim(0,20,sx+Y+9,"20",sx+Y,None,left=False)
 note((sx+Y/2+7.5,70),(sx+Y+5,76),"5 louvres each side\n15 x 1.6, pitch 4",)
 ax.plot([sx+8.5,sx+Y+10.2],[20,20],color=DIM,lw=0.4,ls=CL)
 ax.plot([sx+8.5,sx+8.5],[-8,20],color=DIM,lw=0.4,ls=CL)
-note((sx+8.5-2.4,20+2.3),(sx-5,31),"dia 6.6\nSMA antenna\nbulkhead",ha="right")
+note((sx+8.5-2.4,20+2.3),(sx-5,31),"dia 6.7\nSMA antenna\nbulkhead",ha="right")
 note((sx+1.1,60),(sx-5,60),"front plate 2.2",ha="right")
 ax.text(sx+1,Z+1.3,"front",ha="left",va="bottom",fontsize=7.5,color="#666")
 ax.text(sx+Y-1,Z+1.3,"wall",ha="right",va="bottom",fontsize=7.5,color="#666")
@@ -154,21 +154,23 @@ def ghost(y0,y1,z0,z1,fill=False):
     ax.add_patch(Rectangle((cx+y0,z0),y1-y0,z1-z0,fill=fill,facecolor="#fbe9dc",edgecolor=GH,lw=0.8,ls=(0,(4,1.5)),zorder=3,alpha=1))
 # ESP32 board (upside-down, USB-C at the bottom, module at the top)
 ghost(PF,PB,BZ,BZ+PL,True)                        # PCB
-ghost(PB,PB+3.3,BZ+PL-20.5,BZ+PL-1.0)             # module shield
+ghost(PB,PB+3.2,BZ+PL-18.3,BZ+PL-2.2)              # module shield
 ghost(PB,PB+3.2,BZ-1.2,BZ+6.2)                    # USB-C
 ghost(PF-2.5,PF,BZ+0.5,BZ+PL-0.5)                 # pin header plastic
 ghost(PF-2.5-14,PF-2.5,BZ+PL-16,BZ+PL-1.5)                # Dupont housings (4 wires)
 # OLED
-ghost(FT,FT+1.45,wcz-9.6,wcz+9.6,True)            # glass
-ghost(FT+1.45,FT+2.65,wcz-13.9,wcz+13.9,True)     # PCB
-ghost(FT+2.65,FT+5.15,wcz+11.1,wcz+13.7)          # header plastic
-ghost(FT+5.15,FT+19.15,wcz+11.1,wcz+13.7)         # Dupont housing
+oy=FT+OSO; hz=ocz+OHZ/2+0.65
+ghost(oy-1.45,oy,ocz+0.5-8.45,ocz+0.5+8.45,True)  # glass
+ghost(oy,oy+1.1,ocz-12.95,ocz+12.95,True)         # PCB
+ghost(oy+1.1,oy+3.6,hz-1.3,hz+1.3)                # header plastic
+ghost(oy+3.6,oy+17.6,hz-1.3,hz+1.3)               # Dupont housing
 rx=cx+Y+5
-note((cx+FT+12,wcz+12.4),(rx,wcz+13),"jumper wire housing on the OLED\n14 long, 8.7 clear of back wall",c=GH)
-note((cx+FT+2.0,wcz-4),(rx,wcz-3),"OLED 0.96 in\nglass 1.45 on stand-offs",c=GH)
-note((cx+PB+1.6,BZ+PL-10),(rx,BZ+PL-10),"ESP32 module\n1.0 clear of back wall",c=GH)
+note((cx+oy+12,hz),(rx,hz+3),"jumper wire housing on the OLED\n14 long, %.1f clear of back wall"%(Y-W-(oy+17.6)),c=GH)
+note((cx+oy+0.5,ocz-6),(rx,ocz+3),"OLED 0.96 in, board 25.6 x 25.9\non %g stand-offs"%OSO,c=GH)
+note((cx+PB+1.6,BZ+PL-10),(rx,BZ+PL-9),"ESP32 module, leans on two rests\n1.0 of air to the back wall",c=GH)
 note((cx+PF+0.8,BZ+20),(rx,BZ+20),"ESP32 DevKitC PCB 48.3 x 27.9 x 1.6\nback face 25.7 from the front",c=GH)
-note((cx+PF-9,BZ+PL-12),(rx,BZ+PL+4),"jumper wire housings on the ESP32\n5.4 clear of front plate",c=GH)
+note((cx+PF-9,BZ+PL-12),(rx,BZ+PL+2.5),"jumper wire housings on the ESP32\n5.4 clear of front plate",c=GH)
+note((cx+FT+10,45.0),(cx-12,38),"2 pillars hold\nthe board",ha="right")
 note((cx+PB+1.6,BZ+1),(rx,-1),"USB-C through the bottom",c=GH)
 hdim(cx,cx+Y,Z+16,"32",Z,Z)
 hdim(cx,cx+PB,Z+8,"25.7",Z,BZ+PL)
@@ -180,12 +182,12 @@ title(cx+Y/2,"SECTION A-A",sub="orange dashed: components, for reference")
 # ---------- BACK ----------
 bx=272
 draw("back",bx+X,0)
-hx0,hx1=bx+X-27,bx+X-9
-hdim(hx0,hx1,Z+8,"18",82,82)
-hdim(bx,hx0,Z+8,"9",Z,None)
-vdim(82,Z,bx+X+9,"13",None,bx+X,left=False)
-ax.plot([hx1,bx+X+10.2],[82,82],color=DIM,lw=0.4,ls=CL)
-note((hx1+1.5,82-1.2),(bx+X+5,68),"2x wall screw hole\ndia 3.8, countersunk\nfrom inside")
+hx0,hx1=bx+WX,bx+X-WX
+hdim(hx0,hx1,Z+8,"%g"%(X-2*WX),WZ,WZ)
+hdim(bx,hx0,Z+8,"%g"%WX,Z,None)
+vdim(WZ,Z,bx+X+9,"%g"%(Z-WZ),None,bx+X,left=False)
+ax.plot([hx1,bx+X+10.2],[WZ,WZ],color=DIM,lw=0.4,ls=CL)
+note((hx1+1.5,WZ-1.2),(bx+X+5,66),"2x wall screw hole\ndia 3.8, countersunk\nfrom inside")
 note((bx+X/2,30),(bx+X+5,30),"dashed: hidden edges\n(screw posts, PCB stops,\nguide ribs, front plate)")
 title(bx+X/2,"BACK")
 # ---------- BOTTOM ----------

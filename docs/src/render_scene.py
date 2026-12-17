@@ -141,8 +141,12 @@ BODY=imp(os.path.join(HERE,'body.stl'),PLA)
 with Group('front') as G_front:
     imp(os.path.join(HERE,'front.stl'),PLAF)
 wcx,wcz=X/2,Z-26.5
-BOSS=[(5,5),(X-5,5),(5,Z-5),(X-5,Z-5)]
-OH=[(wcx+dx,wcz+dz) for dx in(-11.9,11.9) for dz in(-11.65,11.65)]
+BI=5.3                                                # M3 screw axis from the outer faces
+BOSS=[(BI,BI),(X-BI,BI),(BI,Z-BI),(X-BI,Z-BI)]
+ocz=wcz-2.0                                           # centre of the OLED hole pattern (the lit area sits 2 mm above it)
+OY=2.2+1.7                                            # front face of the OLED board: plate + stand-offs
+OH=[(wcx+dx,ocz+dz) for dx in(-11.1,11.1) for dz in(-11.2,11.2)]
+HZ=ocz+11.2+0.65                                      # pin header row of the OLED
 def screw(r_head,r_major,length,af,cs_depth,pitch):
     """Countersunk hex-socket screw along +Y, head face at y=0.12, with a real helical thread."""
     depth=0.6*pitch; r_minor=r_major-depth; n=48; per=8
@@ -185,40 +189,41 @@ with Group('m2') as G_m2: place(screw(1.9,1.0,8,1.3,1.05,0.4),OH,rot=20)        
 NUT_Y=2.2+3.2+1.2                                                                 # M3 nut pulled against the front face of its slot
 with Group('n3') as G_n3: N3=place(hexnut(5.5,2.4,2.5),BOSS,y=NUT_Y,spin=False)   # M3 nuts in the side slots, flats up and down
 INWARD=[1 if x<X/2 else -1 for x,z in BOSS]
-with Group('n2') as G_n2: N2=place(hexnut(4.0,1.6,1.6),OH,rot=31,y=5.65)          # M2 nuts behind the OLED board
+with Group('n2') as G_n2: N2=place(hexnut(4.0,1.6,1.6),OH,rot=31,y=OY+1.1+0.8)          # M2 nuts behind the OLED board
 
 # ------------------------------------------------------------------ OLED module
-with Group('oled') as G_oled:
-    box(wcx-13.35,2.2,wcz-9.63,wcx+13.35,3.65,wcz+9.63,GLASS)
-    bpy.ops.mesh.primitive_plane_add(size=1,location=(wcx*M,2.19*M,wcz*M),rotation=(math.radians(90),0,0)); o=bpy.context.object
+with Group('oled') as G_oled:                           # 0.96" module JMD0.96D-1: board 25.6 x 25.9, glass 24.7 x 16.9
+    box(wcx-12.37,OY-1.45,ocz+0.5-8.45,wcx+12.37,OY,ocz+0.5+8.45,GLASS)
+    bpy.ops.mesh.primitive_plane_add(size=1,location=(wcx*M,(OY-1.46)*M,wcz*M),rotation=(math.radians(90),0,0)); o=bpy.context.object
     o.scale=(21.74*M,10.87*M,1); setmat(o,om)
-    pcb=box(wcx-13.9,3.65,wcz-13.9,wcx+13.9,4.85,wcz+13.9,OLEDPCB)
+    pcb=box(wcx-12.8,OY,ocz-12.95,wcx+12.8,OY+1.1,ocz+12.95,OLEDPCB)
     for x,z in OH:                                                     # M2 mounting holes with tinned rings
-        boolean(pcb,cyl((x,4.25,z),'y',1.1,3,OLEDPCB,verts=40),'DIFFERENCE')
-        lathe([(1.1,3.62),(1.85,3.62),(1.85,4.88),(1.1,4.88),(1.1,3.62)],(x,0,z),'y',TIN,n=48)
+        boolean(pcb,cyl((x,OY+0.55,z),'y',1.1,3,OLEDPCB,verts=40),'DIFFERENCE')
+        lathe([(1.1,OY-0.03),(1.7,OY-0.03),(1.7,OY+1.13),(1.1,OY+1.13),(1.1,OY-0.03)],(x,0,z),'y',TIN,n=48)
     bv=pcb.modifiers.new('b','BEVEL'); bv.width=0.15*M; bv.segments=1; smooth(pcb,50)
-    box(wcx-6,3.3,wcz-13.2,wcx+6,3.65,wcz-9.6,FPC)                     # flex tail folded round the lower edge
-    box(wcx-6,4.85,wcz-13.2,wcx+6,5.0,wcz-6.5,FPC)
-    box(wcx-3.2,4.85,wcz-3.5,wcx+3.2,5.75,wcz+1.5,PLAST)                # regulator / passives
-    for i in range(5): box(wcx-11+i*1.9,4.85,wcz+4,wcx-10+i*1.9,5.35,wcz+5.6,mat(f'smd{i}',(0.25,0.18,0.1),rough=0.5))
+    box(wcx-5.5,OY-0.35,ocz-13.6,wcx+5.5,OY,ocz-7.95,FPC)               # flex tail folded round the lower edge
+    box(wcx-5.5,OY+1.1,ocz-13.6,wcx+5.5,OY+1.25,ocz-5.5,FPC)
+    box(wcx-2.2,OY+1.1,ocz+5.0,wcx+0.6,OY+2.0,ocz+8.0,PLAST)            # regulator
+    for i in range(8): box(wcx-11+i*1.75,OY+1.1,ocz-1.5,wcx-10.1+i*1.75,OY+1.6,ocz+0.6,mat(f'smd{i}',(0.25,0.18,0.1),rough=0.5))
     for i in range(4):
         x=wcx-3.81+i*2.54
-        box(x-0.32,2.9,wcz+12.4-0.32,x+0.32,13.4,wcz+12.4+0.32,GOLD)
-        lathe([(0,3.0),(0.75,3.25),(0.9,3.65)],(x,0,wcz+12.4),'y',TIN,n=24)   # solder joints on the glass side
-    box(wcx-5.08,4.85,wcz+11.13,wcx+5.08,7.35,wcz+13.67,PLAST,bevel=0.15,seg=1)
+        box(x-0.32,OY-2.0,HZ-0.32,x+0.32,OY+9.7,HZ+0.32,GOLD)
+        lathe([(0,OY-0.65),(0.75,OY-0.4),(0.9,OY)],(x,0,HZ),'y',TIN,n=24)   # solder joints on the glass side
+    box(wcx-5.08,OY+1.1,HZ-1.27,wcx+5.08,OY+3.6,HZ+1.27,PLAST,bevel=0.15,seg=1)
     if not EXPL and not STEP:
         for i in range(4):
-            x=wcx-3.81+i*2.54; box(x-1.22,7.35,wcz+11.18,x+1.22,21.35,wcz+13.62,PLAST,bevel=0.2,seg=2)
+            x=wcx-3.81+i*2.54; box(x-1.22,OY+3.6,HZ-1.22,x+1.22,OY+17.6,HZ+1.22,PLAST,bevel=0.2,seg=2)
 
 # ------------------------------------------------------------------ ESP32 dev board (upside down, parts towards the wall)
 PB=Y-2-3.3-1.0; PF=PB-1.6
-bx0,bx1=X/2-13.97,X/2+13.97; bz0,bz1=4.5,4.5+48.26
+bx0,bx1=X/2-13.97,X/2+13.97; bz0,bz1=4.5,4.5+48.3
 with Group('esp') as G_esp:
     box(bx0,PF,bz0,bx1,PB,bz1,PCB,bevel=0.3,seg=2)
-    box(X/2-9,PB,bz1-25.5,X/2+9,PB+0.8,bz1,mat('modpcb',(0.006,0.006,0.007),rough=0.3,coat=0.5))
-    box(X/2-8,PB+0.8,bz1-18.6,X/2+8,PB+3.2,bz1-1.2,STEEL,bevel=0.3,seg=2)        # RF shield
-    lathe([(0,PB+0.8),(1.0,PB+0.8),(1.0,PB+1.5),(0.6,PB+1.5),(0.6,PB+2.0),(0,PB+2.0)],(X/2+5.5,0,bz1-21.5),'y',GOLD,n=32)  # IPEX socket
-    box(X/2-4.47,PB,bz0-1.3,X/2+4.47,PB+3.26,bz0+6.0,STEEL,bevel=1.2,seg=4)       # USB-C receptacle
+    box(X/2-9,PB,bz1-19.7,X/2+9,PB+0.8,bz1-0.5,mat('modpcb',(0.006,0.006,0.007),rough=0.3,coat=0.5))   # ESP32-WROOM-32U
+    box(X/2-8,PB+0.8,bz1-18.3,X/2+8,PB+3.2,bz1-5.6,STEEL,bevel=0.3,seg=2)        # RF shield
+    box(X/2-2.6,PB+0.8,bz1-6.2,X/2+8,PB+3.2,bz1-2.2,STEEL,bevel=0.3,seg=2)       # ... with the corner left open for the antenna socket
+    lathe([(0,PB+0.8),(1.0,PB+0.8),(1.0,PB+1.5),(0.6,PB+1.5),(0.6,PB+2.0),(0,PB+2.0)],(X/2-5.7,0,bz1-3.3),'y',GOLD,n=32)   # U.FL socket, on the side of the pin row with GPIO21/22
+    box(X/2-4.47,PB,bz0-1.2,X/2+4.47,PB+3.26,bz0+6.1,STEEL,bevel=1.2,seg=4)       # USB-C receptacle
     box(X/2-2.5,PB,bz0+12,X/2+2.5,PB+0.9,bz0+17,PLAST)                            # CP2102
     for sx_ in (X/2-9.5,X/2+9.5):                                                  # EN / BOOT buttons
         box(sx_-2,PB,bz0+1,sx_+2,PB+1.5,bz0+5,STEEL,bevel=0.2,seg=1); cyl((sx_,PB+1.8,bz0+3),'y',1.0,0.8,PLAST,verts=24)
@@ -235,7 +240,7 @@ if not EXPL and not STEP:
     for k,(xx,i) in enumerate(need):
         z=bz0+1.27+i*2.54
         box(xx-1.22,PF-16.5,z-1.22,xx+1.22,PF-2.5,z+1.22,PLAST,bevel=0.2,seg=2)
-        WIRES.append(((xx,PF-16.7,z),(wcx-3.81+wire_slot[k]*2.54,21.6,wcz+12.4),k))
+        WIRES.append(((xx,PF-16.7,z),(wcx-3.81+wire_slot[k]*2.54,OY+17.85,HZ),k))
 
 # ------------------------------------------------------------------ SMA bulkhead + antenna (axis +X out of the right side wall)
 AY,AZ=8.5,20.0

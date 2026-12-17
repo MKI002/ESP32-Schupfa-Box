@@ -121,7 +121,7 @@ Exactly the parts used for this build. Everything plugs together, nothing is sol
   <tr><th width="150"></th><th width="70">Qty</th><th width="250">Part</th><th>Notes</th></tr>
   <tr><td><img src="docs/images/parts/esp32.png" width="124" alt=""></td><td align="center">1</td><td><b>ESP32-WROOM-32U DevKitC V4</b>, USB-C, CP2102</td><td>DUBEUYEW 2-pack (Amazon ASIN B0F65G3V81). It has to be a <b>classic ESP32</b>: the S2, S3, C3 and C6 have no Classic Bluetooth and will not work</td></tr>
   <tr><td><img src="docs/images/parts/antenna.png" width="124" alt=""></td><td align="center">1</td><td><b>2.4 GHz antenna</b> with U.FL (IPEX) to SMA pigtail</td><td>included with the board above</td></tr>
-  <tr><td><img src="docs/images/parts/oled.png" width="124" alt=""></td><td align="center">1</td><td><b>0.96" OLED</b>, SSD1306, 128 x 64, I2C, white</td><td>APKLVSR 3-pack, 4-pin header already soldered</td></tr>
+  <tr><td><img src="docs/images/parts/oled.png" width="124" alt=""></td><td align="center">1</td><td><b>0.96" OLED</b>, SSD1306, 128 x 64, I2C, white</td><td>APKLVSR 3-pack, 4-pin header already soldered. Board 25.6 x 25.9 mm, marked JMD0.96D-1</td></tr>
   <tr><td><img src="docs/images/parts/jumpers.png" width="124" alt=""></td><td align="center">4</td><td><b>Jumper wires</b>, female to female</td><td>AZDelivery. Both boards have male pins</td></tr>
   <tr><td><img src="docs/images/parts/screws-m3.png" width="124" alt=""></td><td align="center">4 + 4</td><td><b>M3 x 12</b> countersunk screws and M3 nuts</td><td>close the case</td></tr>
   <tr><td><img src="docs/images/parts/screws-m2.png" width="124" alt=""></td><td align="center">4 + 4</td><td><b>M2 x 8</b> countersunk screws and M2 nuts</td><td>hold the OLED on the front plate</td></tr>

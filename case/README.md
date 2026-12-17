@@ -6,7 +6,8 @@ Wall-mounted two-part case, 36 x 95 x 32 mm. The OLED sits behind a window at th
 the Home Assistant logo is engraved below it, then comes a honeycomb vent. Louvres high up in
 both sides let the warm air out. The SMA antenna leaves on the right, USB-C at the bottom.
 The ESP32 board sits upside down (components towards the wall, pins towards the front)
-so the jumper wires reach the display.
+so the jumper wires reach the display. Nothing is glued or taped: the board stands between stops,
+leans on rests on the back wall and is held from the front by two pillars of the front plate.
 
 ![Exploded view: screws, front plate, OLED, ESP32 board, body and antenna](../docs/images/render-exploded.jpg)
 
@@ -19,8 +20,22 @@ so the jumper wires reach the display.
 | `src/schupfa_box.py` | parametric CadQuery source, all dimensions at the top |
 | `src/drawing.py` | generates the dimensioned drawing from the model |
 
-> **Tip:** board clones differ by a few tenths of a millimetre. Print the front plate first,
-> it takes 40 minutes and shows right away whether the display and the screws fit.
+## Which boards fit
+
+The case is made for these two boards, measured on the real parts:
+
+| Board | Size | What matters |
+| --- | --- | --- |
+| ESP32 DevKitC with WROOM-32U, USB-C | PCB 48.3 x 27.9 mm, 2 x 19 pins, rows 25.4 mm apart | the upper stops leave room for up to 49.3 mm |
+| 0.96" OLED, 4 pins, marked `JMD0.96D-1` on the back | PCB 25.6 x 25.9 mm | mounting holes 22.2 x 22.4 mm apart |
+
+> **Check your display.** There is a second, slightly larger 0.96" module with the same look
+> (PCB 27.3 x 27.8 mm, holes 23.8 x 23.3 mm), and shop listings mix the two up. Measure from hole
+> centre to hole centre. For the larger one set `OHX, OHZ = 23.8, 23.3` at the top of
+> `src/schupfa_box.py` and export again.
+
+> **Tip:** print the front plate first. It is quick and shows right away whether the display
+> and the screws fit.
 
 ## Print settings
 
@@ -39,7 +54,7 @@ The front plate prints with its visible face on the bed, so the 0.6 mm deep logo
 the first three layers and takes on the surface of the plate: smooth on a smooth plate, finely
 grained on a textured PEI plate. Nothing to set for it.
 
-Roughly 40 minutes for the front and 2.5 hours for the body, about 35 g of filament in total.
+Roughly 20 minutes for the front and 50 minutes for the body, about 33 g of filament in total.
 
 ## Hardware for assembly
 
@@ -78,7 +93,7 @@ the M3 nuts go in before anything else and stay there on their own.
 1. **M3 nuts.** Lay the body on its back. Each of the four corner posts has a slot that opens
    towards the inside of the box. Put a nut on the floor (or the top wall) next to the post, flats
    up and down, and push it sideways into the slot with a fingertip or a small screwdriver until it
-   stops. Looking through the hole from the front, you see the thread centred in it. The slot
+   stops at the side wall. It then sits right behind the screw hole. The slot
    holds the nut front and back and does not let it turn, so you never have to hold it later: the
    screw from the front simply pulls it tight. If a nut is loose on your printer, a dab of glue
    stick keeps it in place until the front goes on.
@@ -92,16 +107,20 @@ the M3 nuts go in before anything else and stay there on their own.
 4. **Antenna.** Push the SMA bulkhead of the pigtail through the hole on the right and tighten its
    nut. Click the small U.FL (IPEX) end onto the ESP32 module.
 5. **Board.** Slide the ESP32 board in from the front, USB-C down, RF shield towards the wall,
-   between the lower and upper stops. A strip of thin double-sided foam tape behind the shield
-   keeps it in place.
+   between the lower and upper stops. It stands on the lower ones, and the shield and the USB-C
+   socket lean against flat rests on the back wall. The two pillars on the front plate hold it
+   from the front as soon as the case is closed.
 6. **Wires.** Plug in the four jumper wires (see the wiring diagram in the main README).
-7. **Close.** Fold the wires in, put the front plate on and drive the four M3 x 12 screws into the
-   nuts. Stop when the heads sit flush; PLA does not need more. Screw on the antenna.
+7. **Close.** Fold the wires in, put the front plate on (its two pillars go between the wires
+   onto the bare middle of the board) and drive the four M3 x 12 screws into the nuts. The first
+   time, each screw pushes through a paper-thin printed skin just before the nut; it is there so
+   the slot prints cleanly. Stop when the heads sit flush; PLA does not need more. Screw on the
+   antenna.
 
 ## Changing the design
 
 ```bash
-pip install cadquery
+pip install cadquery svgelements
 python3 case/src/schupfa_box.py build/
 ```
 
