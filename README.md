@@ -187,8 +187,8 @@ cycle. The API key needs write access, not the read-only key.
 </p>
 
 Two printed parts, no supports. The OLED sits behind a window at the top, the Home Assistant
-logo is engraved below it, then comes a honeycomb vent. The antenna leaves on the right and USB-C
-at the bottom. STL files, print settings
+logo is engraved below it, then comes a honeycomb vent, and louvres high up in both sides let the
+warm air out. The antenna leaves on the right and USB-C at the bottom. STL files, print settings
 and the assembly in four pictures are in **[case/](case/README.md#assembly)**.
 
 <table>

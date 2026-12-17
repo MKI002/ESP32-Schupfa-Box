@@ -53,6 +53,14 @@ for (x, z) in BOSS:
 body = body.cut(cq.Workplane("XY").center(X / 2, PB + 1.6).rect(13.5, 7.6).extrude(W + 2).translate((0, 0, -1)).edges("|Z").fillet(2.5))
 # SMA bulkhead hole, right side, in front of the pin tips
 body = body.cut(cq.Workplane("YZ").center(8.5, 20).circle(3.3).extrude(W + 2).translate((X - W - 1, 0, 0)))
+# side vents: the warm parts of the board face the wall, the warm air rises behind the board into the
+# empty space above it and leaves through five louvres in each side (fresh air comes in through the
+# honeycomb and the USB opening). Centred in the depth; upright with round ends when printed, no bridges.
+SV_L, SV_W = 15.0, 1.6                                    # louvre length (front to back) and height
+SV_Z = [62.0 + 4.0 * k for k in range(5)]                 # above the board, below the corner posts
+for xw in (-1.0, X - W - 1.0):
+    for z in SV_Z:
+        body = body.cut(cq.Workplane("YZ").center(Y / 2, z).slot2D(SV_L, SV_W).extrude(W + 2).translate((xw, 0, 0)))
 # guide ribs along the PCB edges
 for xr in (W, X - W - 1.8):
     body = body.union(cq.Workplane("XY").box(1.8, (Y - W) - (PF - 0.3), 40, centered=False).translate((xr, PF - 0.3, BZ + 8)))

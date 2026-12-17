@@ -3,8 +3,8 @@
 [← back to the overview](../README.md)
 
 Wall-mounted two-part case, 36 x 95 x 32 mm. The OLED sits behind a window at the top,
-the Home Assistant logo is engraved below it, then comes a honeycomb vent. The SMA antenna
-leaves on the right, USB-C at the bottom.
+the Home Assistant logo is engraved below it, then comes a honeycomb vent. Louvres high up in
+both sides let the warm air out. The SMA antenna leaves on the right, USB-C at the bottom.
 The ESP32 board sits upside down (components towards the wall, pins towards the front)
 so the jumper wires reach the display.
 
