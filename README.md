@@ -91,8 +91,8 @@ watts in the morning and goes dark when the modules are done in the evening.
 **How it knows.** The box only looks at the inverter, not at the clock or the weather:
 
 - *Morning:* the power rises at least 10 W above the level it had during the night and stays
-  there for a minute. Many inverters do not report 0 W at night but keep repeating a small value
-  like 12 or 24 W, so the box remembers that level instead of waiting for "more than zero".
+  there for a minute. The box compares against the night level instead of waiting for "more than
+  zero", so a source that keeps repeating a small value through the night does not fool it.
 - *Evening:* the power is below 60 W and has not moved for 20 minutes, or the Bluetooth link has
   been gone that long after a low reading. A cloud does not trigger it: under a cloud the power
   stays far above that, or at least keeps moving.
@@ -218,7 +218,10 @@ logger app. Also check the Bluetooth address and the inverter password (default 
 <details>
 <summary><b>"Searching" around dusk and dawn</b></summary>
 <br>
-Normal. The inverter is powered by the PV modules, so its Bluetooth goes off when the light does.
+Normal. From 30 minutes after sunset until 60 minutes before sunrise the box leaves the inverter
+alone (the display sleeps then anyway). Outside that window it retries every 30 seconds. The Sunny
+Tripower TL from 2013 kept its Bluetooth link at 0 W until the night pause and answered again at
+once an hour before sunrise. Other models may switch Bluetooth off earlier when the light goes.
 </details>
 
 <details>
@@ -252,7 +255,7 @@ More in the [troubleshooting table](docs/SETUP.md#troubleshooting) of the setup 
 - [x] Firmware in this repository builds in English and German
 - [x] Daylight run at a Sunny Tripower TL from 2013: Bluetooth logon, all values, total energy matches the inverter display
 - [x] PVOutput upload checked against a live system
-- [ ] First full day: good night in the evening, morning search before sunrise
+- [x] First full day: good night in the evening, Bluetooth link an hour before sunrise, good morning with the first watts, 0 W through the night
 - [ ] Case test print
 
 ## Repository layout
