@@ -57,7 +57,7 @@ def add_bump(m,kind,dist,scale=1.0,strength=1.0,rough_var=0.0):
 BLUE=(0.005,0.013,0.066)
 PLA=add_bump(mat('PLA',BLUE,rough=0.36),'layers_y',0.000035)
 PLAF=add_bump(mat('PLAfront',BLUE,rough=0.42),'pei',0.000025,scale=2600,rough_var=0.08)
-SCREW=add_bump(mat('blackoxide',(0.022,0.022,0.025),rough=0.34,metal=1.0),'noise',0.000008,scale=6000)
+SCREW=add_bump(mat('blackoxide',(0.075,0.075,0.08),rough=0.3,metal=1.0),'noise',0.000008,scale=6000)
 PCB=mat('pcb',(0.006,0.006,0.007),rough=0.28,coat=0.6)
 OLEDPCB=mat('oledpcb',(0.004,0.02,0.11),rough=0.3,coat=0.6)
 GOLD=mat('gold',(0.83,0.62,0.28),rough=0.24,metal=1.0)
@@ -148,30 +148,37 @@ OY=2.2+1.7                                            # front face of the OLED b
 OH=[(wcx+dx,ocz+dz) for dx in(-11.1,11.1) for dz in(-11.2,11.2)]
 HZ=ocz+11.2+0.65                                      # pin header row of the OLED
 def screw(r_head,r_major,length,af,cs_depth,pitch):
-    """Countersunk hex-socket screw along +Y, head face at y=0.12, with a real helical thread."""
+    """Countersunk hex-socket screw along +Y, head face at y=0.12, real hex socket and helical thread."""
     depth=0.6*pitch; r_minor=r_major-depth; n=48; per=8
     y0=cs_depth+0.35                                   # plain neck under the head
-    rows=[(0.12,None,1e-4),(0.12,None,r_head-0.22),(0.24,None,r_head),(cs_depth,None,r_major),(y0,None,r_major)]
+    sd=0.55*af                                         # socket depth (ISO 10642: about 0.6 x key size)
+    def hexr(t,k):                                     # hexagon of the key size, k scales it (k=0: centre point)
+        a=(t+math.pi/6)%(math.pi/3)-math.pi/6
+        return max(1e-4,k*af/2/math.cos(a))
+    rows=[(0.12+sd+0.25*af,None,('hex',0.0)),(0.12+sd,None,('hex',1.0)),(0.12,None,('hex',1.0)),
+          (0.12,None,r_head-0.22),(0.24,None,r_head),(cs_depth,None,r_major),(y0,None,r_major)]
     steps=int((length-y0)/pitch*per)
     for k in range(1,steps+1): rows.append((y0+(length-y0)*k/steps,True,0))
     rows.append((length,None,1e-4))
     verts=[]; faces=[]
     for y,thread,r in rows:
         for i in range(n):
+            t=2*math.pi*i/n
             if thread:
                 u=((y-y0)/pitch-i/n)%1.0; tri=1-abs(2*u-1)          # 60 degree V profile wound once per pitch
                 fade=min(1.0,(y-y0)/pitch)                           # thread runs in over the first turn
-                r=r_major-depth*(1-tri)*fade
-                r=min(r,r_minor-0.1+(length-y)/0.5*(depth+0.1))      # chamfered tip
-            t=2*math.pi*i/n; verts.append((r*math.cos(t)*M,y*M,r*math.sin(t)*M))
+                rr=r_major-depth*(1-tri)*fade
+                rr=min(rr,r_minor-0.1+(length-y)/0.5*(depth+0.1))    # chamfered tip
+            elif isinstance(r,tuple): rr=hexr(t,r[1])
+            else: rr=r
+            verts.append((rr*math.cos(t)*M,y*M,rr*math.sin(t)*M))
     for k in range(len(rows)-1):
         for i in range(n):
             a=k*n+i; b=k*n+(i+1)%n; faces.append((a,b,b+n,a+n))
     me=bpy.data.meshes.new('screw'); me.from_pydata(verts,[],faces)
     bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-7); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); bm.free()
     o=bpy.data.objects.new('screw',me); bpy.context.collection.objects.link(o); setmat(o,SCREW)
-    bpy.ops.mesh.primitive_cylinder_add(radius=af/math.sqrt(3)*M,depth=2.4*M,vertices=6,rotation=(math.radians(90),0,0),location=(0,0.2*M,0)); c=bpy.context.object
-    boolean(o,c,'DIFFERENCE'); smooth(o,30); return o
+    smooth(o,30); return o
 def hexnut(af,th,hole):
     """Hex nut along +Y, centred on the origin, corners chamfered like a turned nut."""
     rc=af/math.sqrt(3); h=th/2; ri=hole/2; o=cyl((0,0,0),'y',rc,th+0.2,SCREW,verts=6,flat=True)
@@ -313,7 +320,7 @@ if MODE=='oled':        # step 2: front plate turned round, OLED on it, two M2 n
     hide(G_esp,G_sma,G_ant,G_cable,G_m3,G_n3)
     BODY.hide_render=True
     hinge.rotation_euler=(0,0,math.radians(180)); hinge.location=(X*M,0,0)
-    for o,s in zip(N2,(0,11,0,7)): o.location.y+=s*M
+    for o,s in zip(N2,(0,1.4,0,1.2)): o.location.y+=s*M   # two only just started on the screw tips (tip at 8 mm, nut 1.6 thick)
 if EXPL:
     G_esp.move(dy=-50*EXF); G_oled.move(dy=-92*EXF); G_front.move(dy=-116*EXF); G_m2.move(dy=-142*EXF); G_m3.move(dy=-142*EXF)
     G_n2.move(dy=-76*EXF)

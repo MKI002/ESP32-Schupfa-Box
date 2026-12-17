@@ -54,7 +54,7 @@ The front plate prints with its visible face on the bed, so the 0.6 mm deep logo
 the first three layers and takes on the surface of the plate: smooth on a smooth plate, finely
 grained on a textured PEI plate. Nothing to set for it.
 
-Roughly 20 minutes for the front and 50 minutes for the body, about 33 g of filament in total.
+About 30 minutes for the front and 50 minutes for the body, about 35 g of filament in total.
 
 ## Hardware for assembly
 

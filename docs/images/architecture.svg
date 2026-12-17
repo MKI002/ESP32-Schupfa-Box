@@ -28,15 +28,15 @@
 <rect x="600" y="68" width="240" height="294" rx="20" fill="#3b82f6" opacity=".10"/>
 <rect x="606" y="74" width="228" height="282" rx="14" fill="url(#card)" stroke="#3b82f6" stroke-width="1.6"/>
 <g><rect x="696" y="96" width="48" height="126" rx="6" fill="url(#box)" stroke="#6ea8ff" stroke-width="1.5"/>
-<circle cx="703" cy="103" r="2.6" fill="#0a1020"/>
-<circle cx="737" cy="103" r="2.6" fill="#0a1020"/>
-<circle cx="703" cy="215" r="2.6" fill="#0a1020"/>
-<circle cx="737" cy="215" r="2.6" fill="#0a1020"/>
+<circle cx="703.1" cy="103.1" r="2.6" fill="#0a1020"/>
+<circle cx="736.9" cy="103.1" r="2.6" fill="#0a1020"/>
+<circle cx="703.1" cy="215.6" r="2.6" fill="#0a1020"/>
+<circle cx="736.9" cy="215.6" r="2.6" fill="#0a1020"/>
 <rect x="704" y="120" width="32" height="18" rx="2" fill="#03060c" stroke="#0a1020"/><g class="px" fill="#fff"><circle cx="710" cy="127" r="2.6"/><rect x="716" y="124" width="16" height="3.4"/><rect x="716" y="130" width="11" height="2"/><rect x="707" y="134" width="26" height="1.6"/></g>
-<circle cx="704.1" cy="115.8" r="2" fill="#0a1020"/>
-<circle cx="735.9" cy="115.8" r="2" fill="#0a1020"/>
-<circle cx="704.1" cy="146.9" r="2" fill="#0a1020"/>
-<circle cx="735.9" cy="146.9" r="2" fill="#0a1020"/>
+<circle cx="705.2" cy="116.7" r="2" fill="#0a1020"/>
+<circle cx="734.8" cy="116.7" r="2" fill="#0a1020"/>
+<circle cx="705.2" cy="146.6" r="2" fill="#0a1020"/>
+<circle cx="734.8" cy="146.6" r="2" fill="#0a1020"/>
 <polygon points="711.7,181.3 708.4,179.4 708.4,175.6 711.7,173.7 715.1,175.6 715.1,179.4" fill="#060b16"/>
 <polygon points="720.0,181.3 716.7,179.4 716.7,175.6 720.0,173.7 723.3,175.6 723.3,179.4" fill="#060b16"/>
 <polygon points="728.3,181.3 724.9,179.4 724.9,175.6 728.3,173.7 731.6,175.6 731.6,179.4" fill="#060b16"/>

@@ -45,9 +45,9 @@ HA_PATH="M22.939 10.627 13.061.749a1.505 1.505 0 0 0-2.121 0l-9.879 9.878C.478 1
 card(606,74,228,282,hi=True); cx=720
 bx,by=cx-24,96
 a(f'<g><rect x="{bx}" y="{by}" width="48" height="126" rx="6" fill="url(#box)" stroke="#6ea8ff" stroke-width="1.5"/>')
-for (sx,sy) in ((7,7),(41,7),(7,119),(41,119)): a(f'<circle cx="{bx+sx}" cy="{by+sy}" r="2.6" fill="#0a1020"/>')
+for (sx,sy) in ((7.1,7.1),(40.9,7.1),(7.1,119.6),(40.9,119.6)): a(f'<circle cx="{bx+sx}" cy="{by+sy}" r="2.6" fill="#0a1020"/>')   # M3, 5.3 mm from the edges
 a(f'<rect x="{bx+8}" y="{by+24}" width="32" height="18" rx="2" fill="#03060c" stroke="#0a1020"/><g class="px" fill="#fff"><circle cx="{bx+14}" cy="{by+31}" r="2.6"/><rect x="{bx+20}" y="{by+28}" width="16" height="3.4"/><rect x="{bx+20}" y="{by+34}" width="11" height="2"/><rect x="{bx+11}" y="{by+38}" width="26" height="1.6"/></g>')
-for (ox,oz) in ((-11.9,11.65),(11.9,11.65),(-11.9,-11.65),(11.9,-11.65)): a(f'<circle cx="{bx+24+ox*48/36:.1f}" cy="{by+(26.5-oz)*48/36:.1f}" r="2" fill="#0a1020"/>')   # M2 screws of the OLED
+for (ox,oz) in ((-11.1,9.2),(11.1,9.2),(-11.1,-13.2),(11.1,-13.2)): a(f'<circle cx="{bx+24+ox*48/36:.1f}" cy="{by+33-oz*48/36:.1f}" r="2" fill="#0a1020"/>')   # M2 screws of the OLED, from the window centre
 r=3.85                                  # case scale: 48 px = 36 mm; five rows of the honeycomb vent
 for j in range(5):
     n=3 if j%2==0 else 4
