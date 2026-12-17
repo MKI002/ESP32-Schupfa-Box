@@ -1,7 +1,7 @@
 """Schupfa-Box wall case, print-ready (CadQuery 2.x). Units: mm.
 
 Axes: front face y = 0, wall side y = Y, bottom z = 0.
-Usage: python3 schupfa_box.py <output-dir>
+Usage: python3 schupfa_box.py <output-dir>   (needs: pip install cadquery svgelements)
 Writes body.stl / front.stl (assembled orientation) and
 print_body.stl / print_front.stl (print orientation).
 """
@@ -32,9 +32,11 @@ NUT_W, NUT_C, NUT_T = 5.8, 3.3, 2.7   # M3 nut slot: width (nut 5.5 across flats
 NUT_Y = FT + 3.2                       # front face of the slot: 3.2 mm of post in front of the nut
 for (x, z) in BOSS:
     b = XZ().center(x, z).circle(3.4).extrude(-8).translate((0, FT, 0))
-    # 45 degree support cone towards the back wall (prints without supports)
-    b = b.union(XZ().center(x, z).circle(3.4).workplane(offset=-1.4)
-                .center((2 if x < X / 2 else -2) * 0.6, (2 if z < Z / 2 else -2) * 0.6).circle(0.6).loft()
+    # support cone under the post (the body prints on its back wall, so the post would start in mid-air):
+    # it runs at about 45 degrees into the corner of the walls, so every layer rests on the one below
+    ccx, ccz = (2.0 if x < X / 2 else X - 2.0), (2.0 if z < Z / 2 else Z - 2.0)
+    b = b.union(XZ().center(x, z).circle(3.4).workplane(offset=-7.5)
+                .center(ccx - x, ccz - z).circle(0.9).loft()
                 .translate((0, FT + 8, 0)))
     # fill the corner between boss and walls completely (no slit for the slicer)
     cx0, cx1 = (W - 0.5, x) if x < X / 2 else (x, X - W + 0.5)
@@ -88,7 +90,7 @@ for (x0, z0, dx, dz) in [(W + 0.25, 30, 1.2, Z - 42), (X - W - 0.25 - 1.2, 30, 1
 # honeycomb vent: 5 mm across flats, 1.2 mm webs, pointy-top hexagons
 flat, web = 5.0, 1.2
 r = flat / math.sqrt(3); px = flat + web; py = px * math.sqrt(3) / 2
-cx = X / 2; z0, z1 = 9.5, 52.0; cells = []; j = 0
+cx = X / 2; z0, z1 = 9.5, 37.5; cells = []; j = 0      # five rows, the logo sits above them
 while True:
     z = z0 + r + j * py
     if z + r > z1:
@@ -103,6 +105,37 @@ for (x, z) in cells:
     pts = [(x + r * math.cos(math.radians(90 + 60 * k)), z + r * math.sin(math.radians(90 + 60 * k))) for k in range(6)]
     hx = hx.polyline(pts).close()
 fp = fp.cut(hx.extrude(-FT - 2).translate((0, -1, 0)))
+# Home Assistant logo, engraved into the visible face between vent and display.
+# Current logo (house with the node tree), path from Simple Icons (CC0), 24 x 24 units.
+HA_PATH = ("M22.939 10.627 13.061.749a1.505 1.505 0 0 0-2.121 0l-9.879 9.878C.478 11.21 0 12.363 0 13.187v9c0 "
+           ".826.675 1.5 1.5 1.5h9.227l-4.063-4.062a2.034 2.034 0 0 1-.664.113c-1.13 0-2.05-.92-2.05-2.05s.92-2.05 "
+           "2.05-2.05 2.05.92 2.05 2.05c0 .233-.041.456-.113.665l3.163 3.163V9.928a2.05 2.05 0 0 1-1.15-1.84c0-1.13"
+           ".92-2.05 2.05-2.05s2.05.92 2.05 2.05a2.05 2.05 0 0 1-1.15 1.84v8.127l3.146-3.146A2.051 2.051 0 0 1 18 "
+           "12.239c1.13 0 2.05.92 2.05 2.05s-.92 2.05-2.05 2.05c-.25 0-.488-.047-.709-.13L12.9 20.602v3.088h9.6c.825 "
+           "0 1.5-.675 1.5-1.5v-9c0-.825-.477-1.977-1.061-2.561z")
+LOGO_W, LOGO_D = 16.0, 0.6               # width on the plate, engraving depth (3 layers of 0.2 mm)
+vent_top = max(z for _, z in cells) + r
+LOGO_Z = (vent_top + wcz - 7.15) / 2     # centred between the vent and the display window bevel
+
+
+def svg_outline(d, step=0.05):
+    from svgelements import Path, Move
+    pts = []
+    for seg in Path(d):
+        if isinstance(seg, Move):
+            continue
+        n = max(2, int(seg.length() / step))
+        pts += [(seg.point(i / n).x, seg.point(i / n).y) for i in range(1, n + 1)]
+    return pts
+
+
+lp = svg_outline(HA_PATH)
+k = LOGO_W / 24.0
+y0, y1 = min(p[1] for p in lp), max(p[1] for p in lp)
+lp = [(cx + (x - 12.0) * k, LOGO_Z + ((y0 + y1) / 2 - y) * k) for (x, y) in lp]       # SVG y points down
+dedup = [lp[0]] + [b for a, b in zip(lp, lp[1:]) if math.dist(a, b) > 1e-4]
+logo = XZ().polyline(dedup).close().extrude(-LOGO_D - 1).translate((0, -1, 0))
+fp = fp.cut(logo)
 
 kw = dict(tolerance=0.02, angularTolerance=0.1)
 cq.exporters.export(body, f"{out}/body.stl", **kw)
@@ -110,4 +143,4 @@ cq.exporters.export(fp, f"{out}/front.stl", **kw)
 # print orientation: body with the back wall on the bed, front with the visible face on the bed
 cq.exporters.export(body.rotate((0, 0, 0), (1, 0, 0), -90), f"{out}/print_body.stl", **kw)
 cq.exporters.export(fp.rotate((0, 0, 0), (1, 0, 0), 90), f"{out}/print_front.stl", **kw)
-print("cells", len(cells), "rows", j, "valid", body.val().isValid(), fp.val().isValid())
+print("cells", len(cells), "rows", j, "logo z %.2f" % LOGO_Z, "valid", body.val().isValid(), fp.val().isValid())

@@ -3,7 +3,8 @@
 [← back to the overview](../README.md)
 
 Wall-mounted two-part case, 36 x 95 x 32 mm. The OLED sits behind a window at the top,
-a honeycomb vent below it, the SMA antenna leaves on the right, USB-C at the bottom.
+the Home Assistant logo is engraved below it, then comes a honeycomb vent. The SMA antenna
+leaves on the right, USB-C at the bottom.
 The ESP32 board sits upside down (components towards the wall, pins towards the front)
 so the jumper wires reach the display.
 
@@ -23,7 +24,7 @@ so the jumper wires reach the display.
 
 ## Print settings
 
-Tested target: Bambu Lab A1 mini, PLA.
+Made for a Bambu Lab A1 mini with a 0.4 mm nozzle, PLA.
 
 | Setting | Value |
 | --- | --- |
@@ -33,6 +34,10 @@ Tested target: Bambu Lab A1 mini, PLA.
 | Supports | none |
 | Brim | none |
 | Seam | aligned / back |
+
+The front plate prints with its visible face on the bed, so the 0.6 mm deep logo comes out in
+the first three layers and takes on the surface of the plate: smooth on a smooth plate, finely
+grained on a textured PEI plate. Nothing to set for it.
 
 Roughly 40 minutes for the front and 2.5 hours for the body, about 35 g of filament in total.
 
