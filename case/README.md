@@ -60,7 +60,7 @@ Roughly 20 minutes for the front and 50 minutes for the body, about 33 g of fila
 
 | Qty | Part | Where |
 | --- | --- | --- |
-| 4 | M3 x 12 countersunk screw | front plate into the body |
+| 4 | M3 x 8 countersunk screw | front plate into the body (M3 x 10 fits too, longer ones do not) |
 | 4 | M3 hex nut | slid into the side slots of the corner posts |
 | 4 | M2 x 8 countersunk screw | OLED onto the front plate |
 | 4 | M2 hex nut | behind the OLED |
@@ -112,7 +112,7 @@ the M3 nuts go in before anything else and stay there on their own.
    from the front as soon as the case is closed.
 6. **Wires.** Plug in the four jumper wires (see the wiring diagram in the main README).
 7. **Close.** Fold the wires in, put the front plate on (its two pillars go between the wires
-   onto the bare middle of the board) and drive the four M3 x 12 screws into the nuts. The first
+   onto the bare middle of the board) and drive the four M3 x 8 screws into the nuts. The first
    time, each screw pushes through a paper-thin printed skin just before the nut; it is there so
    the slot prints cleanly. Stop when the heads sit flush; PLA does not need more. Screw on the
    antenna.

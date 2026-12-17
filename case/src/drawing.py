@@ -212,7 +212,7 @@ ax.text(tx,by-8,"Schupfa Box  |  wall case",fontsize=17,fontweight="bold",color=
 ax.text(tx,by-19,"Overall 36 x 95 x 32 mm. All dimensions in mm, scale 1:1 between views.\n"
         "Views and section are generated from the CAD model (case/src/schupfa_box.py).\n"
         "Two parts: body and front plate. PLA, printed without supports.\n"
-        "Front plate: 4x M3x12 countersunk into M3 nuts in side slots. OLED: 4x M2x8 countersunk + nuts.",
+        "Front plate: 4x M3x8 countersunk into M3 nuts in side slots. OLED: 4x M2x8 countersunk + nuts.",
         fontsize=9.5,color="#444",va="top",linespacing=1.6)
 ax.set_xlim(-45,356); ax.set_ylim(iy+allp[:,1].min()-22,118); ax.set_aspect("equal"); ax.axis("off")
 fig.savefig(OUT,bbox_inches="tight",facecolor="white")

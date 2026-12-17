@@ -54,7 +54,7 @@ BI = 5.3                               # screw axis from the outer faces
 BOSS = [(BI, BI), (X - BI, BI), (BI, Z - BI), (X - BI, Z - BI)]
 POST_E, POST_R, POST_D = BI + 3.9, 3.0, 8.0   # post: inner edge, corner radius, depth behind the front plate
 NUT_W, NUT_C, NUT_T = 5.8, 3.3, 2.8   # M3 nut slot: width (nut 5.5 across flats), closed end from the axis (corners 3.18), thickness (nut 2.4)
-NUT_Y = FT + 3.2                       # front face of the slot: 3.2 mm of post in front of the nut
+NUT_Y = FT + 2.6                       # front face of the slot: 2.6 mm of post in front of the nut, an M3 x 8 screw goes right through the nut
 CONE_D = 8.5                           # length of the support under the post
 c0 = W - 0.5                           # the post starts inside the walls
 k45 = POST_R * (1 - math.sqrt(0.5))
@@ -69,8 +69,8 @@ outline = [(c0, c0), (POST_E, c0)] + arc + [(c0, POST_E)]
 tip = [(c0 + (x - c0) * 0.1, c0 + (z - c0) * 0.1) for (x, z) in outline]
 wire = lambda pts, y: cq.Wire.makePolygon([cq.Vector(x, y, z) for (x, z) in pts], close=True)
 post = post.union(cq.Workplane("XY").add(cq.Solid.makeLoft([wire(outline, FT + POST_D), wire(tip, FT + POST_D + CONE_D)], True)))
-# M3 clearance with room for the screw tip
-post_cut = XZ().center(BI, BI).circle(1.7).extrude(-10.6).translate((0, FT - 0.1, 0))
+# M3 clearance, ends inside the post behind the nut (room for an M3 x 8 or M3 x 10 screw)
+post_cut = XZ().center(BI, BI).circle(1.7).extrude(-8.3).translate((0, FT - 0.1, 0))
 # M3 nut slot, open towards the inside of the box: the nut slides in sideways (flats up and down) until it
 # touches the side wall, which puts it right behind the hole. It is held front and back, cannot turn, and the
 # screw from the front pulls it against the front face. A 1 mm wall of the post closes the slot on the far side.

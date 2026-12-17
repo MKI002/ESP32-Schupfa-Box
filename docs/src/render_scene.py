@@ -184,9 +184,9 @@ def place(proto,pts,rot=0.0,y=0.0,spin=True):
         if i: bpy.context.collection.objects.link(o)
         o.location=(x*M,y*M,z*M); o.rotation_euler=(0,math.radians((17+i*47 if spin else 0)+rot),0); out.append(o)
     return out
-with Group('m3') as G_m3: place(screw(3.0,1.5,12,2.0,1.6,0.5),BOSS)               # M3 x 12 countersunk
+with Group('m3') as G_m3: place(screw(3.0,1.5,8,2.0,1.6,0.5),BOSS)                # M3 x 8 countersunk
 with Group('m2') as G_m2: place(screw(1.9,1.0,8,1.3,1.05,0.4),OH,rot=20)          # M2 x 8 countersunk
-NUT_Y=2.2+3.2+1.2                                                                 # M3 nut pulled against the front face of its slot
+NUT_Y=2.2+2.6+1.2                                                                 # M3 nut pulled against the front face of its slot
 with Group('n3') as G_n3: N3=place(hexnut(5.5,2.4,2.5),BOSS,y=NUT_Y,spin=False)   # M3 nuts in the side slots, flats up and down
 INWARD=[1 if x<X/2 else -1 for x,z in BOSS]
 with Group('n2') as G_n2: N2=place(hexnut(4.0,1.6,1.6),OH,rot=31,y=OY+1.1+0.8)          # M2 nuts behind the OLED board

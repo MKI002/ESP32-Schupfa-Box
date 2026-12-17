@@ -123,7 +123,7 @@ Exactly the parts used for this build. Everything plugs together, nothing is sol
   <tr><td><img src="docs/images/parts/antenna.png" width="124" alt=""></td><td align="center">1</td><td><b>2.4 GHz antenna</b> with U.FL (IPEX) to SMA pigtail</td><td>included with the board above</td></tr>
   <tr><td><img src="docs/images/parts/oled.png" width="124" alt=""></td><td align="center">1</td><td><b>0.96" OLED</b>, SSD1306, 128 x 64, I2C, white</td><td>APKLVSR 3-pack, 4-pin header already soldered. Board 25.6 x 25.9 mm, marked JMD0.96D-1</td></tr>
   <tr><td><img src="docs/images/parts/jumpers.png" width="124" alt=""></td><td align="center">4</td><td><b>Jumper wires</b>, female to female</td><td>AZDelivery. Both boards have male pins</td></tr>
-  <tr><td><img src="docs/images/parts/screws-m3.png" width="124" alt=""></td><td align="center">4 + 4</td><td><b>M3 x 12</b> countersunk screws and M3 nuts</td><td>close the case</td></tr>
+  <tr><td><img src="docs/images/parts/screws-m3.png" width="124" alt=""></td><td align="center">4 + 4</td><td><b>M3 x 8</b> countersunk screws and M3 nuts</td><td>close the case</td></tr>
   <tr><td><img src="docs/images/parts/screws-m2.png" width="124" alt=""></td><td align="center">4 + 4</td><td><b>M2 x 8</b> countersunk screws and M2 nuts</td><td>hold the OLED on the front plate</td></tr>
   <tr><td><img src="docs/images/parts/usb.png" width="124" alt=""></td><td align="center">1</td><td><b>USB-C data cable</b> and a 5 V USB power supply</td><td>a charge-only cable cannot flash</td></tr>
   <tr><td><img src="docs/images/parts/pla.png" width="124" alt=""></td><td align="center">35 g</td><td><b>PLA filament</b></td><td>printed on a Bambu Lab A1 mini</td></tr>
