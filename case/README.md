@@ -17,6 +17,7 @@ leans on rests on the back wall and is held from the front by two pillars of the
 | --- | --- |
 | `stl/schupfa-box-body.stl` | body, already in print orientation (back wall on the bed) |
 | `stl/schupfa-box-front.stl` | front plate, already in print orientation (visible face on the bed) |
+| `stl/schupfa-box-logo-inlay.stl` | optional white logo inlay for the front plate, see [below](#two-colour-logo-optional) |
 | `src/schupfa_box.py` | parametric CadQuery source, all dimensions at the top |
 | `src/drawing.py` | generates the dimensioned drawing from the model |
 
@@ -55,6 +56,26 @@ the first three layers and takes on the surface of the plate: smooth on a smooth
 grained on a textured PEI plate. Nothing to set for it.
 
 About 30 minutes for the front and 50 minutes for the body, about 35 g of filament in total.
+
+## Two-colour logo (optional)
+
+<img src="../docs/images/render-inlay.jpg" alt="Front plate with a white Home Assistant house pressed into the engraved logo" width="520">
+
+A white logo on the coloured case, without a multi-colour printer. `schupfa-box-logo-inlay.stl`
+is the house of the logo with the node tree left open. Print it in white (or any other colour)
+with the same settings and press it into the engraved logo of the normal front plate; the tree of
+the plate shows through it in the case colour. It works with a front plate you have already
+printed. Three layers, a few minutes, a fifth of a gram.
+
+- The file holds the inlay twice. The left one has 0.10 mm of play to the pocket on every side
+  and should press in and stay. The right one has 0.16 mm and is the spare for printers that
+  print a little fat. Try the left one first.
+- It lies with its visible face on the bed, like the front plate, so both get the same surface.
+  Its last layer is a little smaller, so that side goes in first and finds the pocket on its own.
+- Lift it off carefully once it has cooled, lay it into the pocket with the tree over the tree,
+  and press it down all round with something flat until it sits flush.
+- If it is loose, a tiny drop of superglue in the pocket holds it for good.
+- Do this before the OLED goes onto the plate.
 
 ## Hardware for assembly
 
@@ -124,7 +145,7 @@ pip install cadquery svgelements
 python3 case/src/schupfa_box.py build/
 ```
 
-The script prints whether both solids are valid and writes the STL files to `build/`.
+The script prints whether the solids are valid and writes the STL files to `build/`.
 
 After changing dimensions, regenerate the drawing (needs `matplotlib`; the dimension labels
 in `drawing.py` are written by hand, so update them too):
