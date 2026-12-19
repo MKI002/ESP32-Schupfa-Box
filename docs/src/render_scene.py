@@ -1,5 +1,5 @@
 """Blender (bpy) scene for the Schupfa-Box renders.
-Usage: python scene.py -- <mode: closed|open|explode|nuts|oled> <out.png> <camera> <samples> <width> [explode 0..1] [inlay]
+Usage: python scene.py -- <mode: closed|open|explode|nuts|oled> <out.png> <camera> <samples> <width>
 (nuts and oled are the assembly step pictures, use them with the camera of the same name)
 """
 import bpy, bmesh, math, sys, os
@@ -11,7 +11,6 @@ CAM=args[2] if len(args)>2 else 'hero'
 SAMPLES=int(args[3]) if len(args)>3 else 64
 RESX=int(args[4]) if len(args)>4 else 800
 EXF=float(args[5]) if len(args)>5 else 1.0
-INLAY=len(args)>6 and args[6]=='inlay'              # white logo inlay pressed into the front plate (inlay.stl)
 HERE=os.path.dirname(os.path.abspath(__file__))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
@@ -58,7 +57,6 @@ def add_bump(m,kind,dist,scale=1.0,strength=1.0,rough_var=0.0):
 BLUE=(0.005,0.013,0.066)
 PLA=add_bump(mat('PLA',BLUE,rough=0.36),'layers_y',0.000035)
 PLAF=add_bump(mat('PLAfront',BLUE,rough=0.42),'pei',0.000025,scale=2600,rough_var=0.08)
-PLAW=add_bump(mat('PLAwhite',(0.80,0.80,0.78),rough=0.42),'pei',0.000025,scale=2600,rough_var=0.08)
 SCREW=add_bump(mat('blackoxide',(0.075,0.075,0.08),rough=0.3,metal=1.0),'noise',0.000008,scale=6000)
 PCB=mat('pcb',(0.006,0.006,0.007),rough=0.28,coat=0.6)
 OLEDPCB=mat('oledpcb',(0.004,0.02,0.11),rough=0.3,coat=0.6)
@@ -142,7 +140,6 @@ class Group:
 BODY=imp(os.path.join(HERE,'body.stl'),PLA)
 with Group('front') as G_front:
     imp(os.path.join(HERE,'front.stl'),PLAF)
-    if INLAY: imp(os.path.join(HERE,'inlay.stl'),PLAW)
 wcx,wcz=X/2,Z-26.5
 BI=5.3                                                # M3 screw axis from the outer faces
 BOSS=[(BI,BI),(X-BI,BI),(BI,Z-BI),(X-BI,Z-BI)]
@@ -343,7 +340,6 @@ CAMS={'hero':((205,-335,92),(31,8,52),82,4.0,1.25),
       'open':((150,-270,150),(6,-8,52),52,11,0.75),
       'explode':((470,-300,150),(30,-62,58),72,32,0.625),
       'cut':((215,-330,120),(36,8,62),80,8,1.25),
-      'logo':((95,-190,78),(19,0,49),90,8,0.75),
       'macro':((150,-150,62),(48,6,26),90,5.6,0.75),
       'front':((40,-420,60),(26,5,60),85,5.6,0.75),
       'nuts':((46,-40,42),(8,6,5.5),50,8,0.75),

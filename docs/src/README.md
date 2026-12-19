@@ -35,7 +35,7 @@ The scene script expects the assembled case and the display content next to it:
 
 ```bash
 mkdir /tmp/render && cp docs/src/render_scene.py /tmp/render/scene.py
-python3 case/src/schupfa_box.py /tmp/render                      # writes body.stl, front.stl and inlay.stl
+python3 case/src/schupfa_box.py /tmp/render                      # writes body.stl and front.stl
 python3 -c "from PIL import Image; Image.open('docs/display/page-live.png').resize((128, 64), 0).save('/tmp/render/oled.png')"
 
 cd /tmp/render
@@ -46,7 +46,6 @@ python3 scene.py -- explode exploded.png explode 128 2000 1     # last value: 0 
 python3 scene.py -- cutout  cutout.png  cut     128 1400        # transparent background, for the banner
 python3 scene.py -- nuts    step-nuts.png nuts  128 1400        # assembly step 1: M3 nut into its side slot
 python3 scene.py -- oled    step-oled.png oled  128 1400        # assembly step 2: OLED onto the front plate
-python3 scene.py -- closed  inlay.png   logo    128 1500 1 inlay  # front plate with the white logo inlay
 ```
 
 Then `python3 docs/src/render_post.py hero.png docs/images/render-hero.jpg 1400` for each picture.

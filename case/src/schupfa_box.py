@@ -206,31 +206,10 @@ dedup = [lp[0]] + [b for a, b in zip(lp, lp[1:]) if math.dist(a, b) > 1e-4]
 logo = XZ().polyline(dedup).close().extrude(-LOGO_D - 1).translate((0, -1, 0))
 fp = fp.cut(logo)
 
-# Optional inlay for a two-colour logo: printed in a second colour (white) and pressed into the engraved house,
-# the node tree of the plate stays blue. Same plate for both, so an already printed front plate takes it too.
-INLAY_PLAY = (0.10, 0.16)                # gap to the pocket wall on every side: a snug inlay and an easier spare
-INLAY_DX = 19.0                          # the spare lies next to the first one on the bed
-from shapely.geometry import Polygon     # noqa: E402
-
-
-def inlay(play):
-    def layer(gap, y0, y1):
-        ring = Polygon(dedup).buffer(0).buffer(-gap, join_style=2).buffer(-0.3).buffer(0.3).simplify(0.002)   # blunt tips r 0.3
-        return XZ().polyline(list(ring.exterior.coords)[:-1]).close().extrude(-(y1 - y0)).translate((0, y0, 0))
-    # the last layer (the side that goes in first) is 0.1 smaller all round, a lead-in for pressing
-    return layer(play, 0, LOGO_D - 0.2).union(layer(play + 0.1, LOGO_D - 0.2, LOGO_D))
-
-
-inlay_fit = inlay(INLAY_PLAY[0])
-inlays = inlay_fit.union(inlay(INLAY_PLAY[1]).translate((INLAY_DX, 0, 0)))
-
 kw = dict(tolerance=0.02, angularTolerance=0.1)
 cq.exporters.export(body, f"{out}/body.stl", **kw)
 cq.exporters.export(fp, f"{out}/front.stl", **kw)
 # print orientation: body with the back wall on the bed, front with the visible face on the bed
 cq.exporters.export(body.rotate((0, 0, 0), (1, 0, 0), -90), f"{out}/print_body.stl", **kw)
 cq.exporters.export(fp.rotate((0, 0, 0), (1, 0, 0), 90), f"{out}/print_front.stl", **kw)
-# the logo inlay: in place on the plate (for the renders) and both copies with the visible face on the bed
-cq.exporters.export(inlay_fit, f"{out}/inlay.stl", **kw)
-cq.exporters.export(inlays.rotate((0, 0, 0), (1, 0, 0), 90), f"{out}/print_inlay.stl", **kw)
-print("cells", len(cells), "rows", j, "logo z %.2f" % LOGO_Z, "valid", body.val().isValid(), fp.val().isValid(), inlays.val().isValid())
+print("cells", len(cells), "rows", j, "logo z %.2f" % LOGO_Z, "valid", body.val().isValid(), fp.val().isValid())
