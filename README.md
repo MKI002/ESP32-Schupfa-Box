@@ -79,7 +79,7 @@ watts in the morning and goes dark when the modules are done in the evening.
   <img src="docs/images/display/anim-searching-sma.gif" width="262" alt="Searching page: Bluetooth symbol with radio waves">
 </p>
 <p align="center">
-  <img src="docs/images/display/anim-boot.gif" width="524" alt="Boot animation: a line opens like a CRT, the Home Assistant logo draws itself and fills, the name types in, Wi-Fi, Home Assistant and Bluetooth tick off, then a wipe to the pages">
+  <img src="docs/images/display/anim-boot.gif" width="262" alt="Boot: a line opens like a CRT, the Home Assistant logo draws itself, the name types in, Wi-Fi, Home Assistant and Bluetooth tick off, then a wipe to the pages">
 </p>
 
 | Page | Shown when | Content |
