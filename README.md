@@ -78,15 +78,20 @@ watts in the morning and goes dark when the modules are done in the evening.
   <img src="docs/images/display/anim-night.gif" width="262" alt="Good night: moon, stars and the energy of the day">
   <img src="docs/images/display/anim-searching-sma.gif" width="262" alt="Searching page: Bluetooth symbol with radio waves">
 </p>
+<p align="center">
+  <img src="docs/images/display/anim-boot.gif" width="524" alt="Boot animation: a line opens like a CRT, the Home Assistant logo draws itself and fills, the name types in, Wi-Fi, Home Assistant and Bluetooth tick off, then a wipe to the pages">
+</p>
 
 | Page | Shown when | Content |
 | --- | --- | --- |
+| Boot | after power-up, 6 to 20 seconds | the Home Assistant logo draws itself, then Wi-Fi, Home Assistant and Bluetooth tick off as they really connect |
 | Live | inverter connected | the sun on its bow from the start to the end of the production day, power, energy today |
 | History | during the day | power of the last 6 hours |
 | System | during the day | Home Assistant link, IP address, Wi-Fi signal, Bluetooth state |
 | Good morning | 5 minutes, once a day, when the first watts arrive | sunrise, a short boot bar, then the watts coming in |
 | Good night | 5 minutes, when production is over, then the display goes dark | moon, stars, energy of the day |
 | Searching | no Bluetooth link | Bluetooth symbol with radio waves |
+| Setup | no Wi-Fi for a minute (the setup hotspot is open) | how to join the hotspot or set up Wi-Fi over USB |
 
 **How it knows.** The box only looks at the inverter, not at the clock or the weather:
 

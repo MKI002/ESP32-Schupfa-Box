@@ -122,6 +122,13 @@ image:
     type: binary
 
 globals:
+  # Boot animation runs until it hands over to the pages; last time Wi-Fi was up
+  - id: boot_on
+    type: bool
+    initial_value: "true"
+  - id: wifi_seen
+    type: uint32_t
+    initial_value: "0"
   # Day of the last "good morning", so a restart does not play it twice
   - id: morning_day
     type: int
@@ -172,7 +179,7 @@ interval:
 
   # Day state and display on/off. With night rest on, the display follows the
   # production (on with the first watts, off after "good night"). Demo, test
-  # frame, touch and the setup screen force it on.
+  # frame, touch, the boot animation and the setup screen force it on.
   - interval: 1s
     then:
       - lambda: |-
@@ -196,8 +203,12 @@ interval:
             if (a.start_day != id(arc_day)) id(arc_day) = a.start_day;
           }
           prev = ph;
-          bool forced = id(demo).state || id(test_frame).state || millis() < id(awake_until) ||
-                        !wifi::global_wifi_component->is_connected();
+          if (wifi::global_wifi_component->is_connected()) id(wifi_seen) = millis();
+          // Boot animation at 25 fps, the pages at the normal rate
+          const uint32_t ui = id(boot_on) ? 40 : 80;
+          if (id(oled).get_update_interval() != ui) { id(oled).set_update_interval(ui); id(oled).start_poller(); }
+          bool forced = id(demo).state || id(test_frame).state || millis() < id(awake_until) || id(boot_on) ||
+                        millis() - id(wifi_seen) > 60000;
           bool off = !forced && (id(touch_only).state || (id(night_rest).state && !schupfa::day().display_on()));
           if (off && id(oled).is_on()) id(oled).turn_off();
           if (!off && !id(oled).is_on()) id(oled).turn_on();
@@ -426,8 +437,141 @@ display:
         return;
       }
 
-      // No Wi-Fi: setup steps
-      if (!wifi::global_wifi_component->is_connected()) {
+      // Boot animation, once after power-up (docs/display/render_boot.py mirrors it):
+      // shutter, the logo draws itself and fills, the name types in, then Wi-Fi,
+      // Home Assistant and Bluetooth tick with their real status. A wipe hands over
+      // to the pages after at least 6 s (at most 20 s once Wi-Fi is up).
+      static uint32_t b0 = 0;
+      static int32_t ev[3] = {-1, -1, -1};
+      if (b0 == 0) b0 = t ? t : 1;
+      const bool wifi_ok = wifi::global_wifi_component->is_connected();
+      bool booting = id(boot_on);
+      int wx = 0;
+      if (booting) {
+        const int32_t m = t - b0;
+        const bool cond[3] = {wifi_ok, api::global_api_server != nullptr && api::global_api_server->is_connected(),
+                              id(bt).has_state()};
+        for (int i = 0; i < 3; i++) if (ev[i] < 0 && cond[i]) ev[i] = m;
+        int32_t shown[3], done[3]; int ns = 0;
+        for (int32_t s = 3000; ns < 3; ns++) {
+          shown[ns] = s; done[ns] = ev[ns] < 0 ? -1 : std::max(ev[ns], s + 700);
+          if (done[ns] < 0) { ns++; break; }
+          s = done[ns] + 200;
+        }
+        const bool all_done = ns == 3 && done[2] >= 0;
+        const int32_t end = all_done ? std::max<int32_t>(6000, done[2] + 500) : (ev[0] >= 0 ? 20000 : -1);
+        if ((end >= 0 && m >= end + 500) || (!wifi_ok && t - id(wifi_seen) > 60000)) {
+          id(boot_on) = booting = false;
+        } else {
+          auto ez = [](float f) { f = std::max(0.0f, std::min(1.0f, f)); return f * f * (3 - 2 * f); };
+          auto stroke = [&](const int8_t (*p)[2], int n, float f, int ox, int oy) {
+            float len = 0;
+            for (int i = 1; i < n; i++) len += hypotf(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+            float left = len * std::max(0.0f, std::min(1.0f, f));
+            for (int i = 1; i < n && left > 0; i++) {
+              float sl = hypotf(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]), k = std::min(1.0f, left / sl);
+              it.line(ox + p[i - 1][0], oy + p[i - 1][1], (int) (ox + p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k + 0.5f),
+                      (int) (oy + p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k + 0.5f));
+              left -= sl;
+            }
+          };
+          wx = end >= 0 && m > end ? (int) (128 * ez((m - end) / 500.0f)) : 0;
+          if (wx) it.start_clipping(display::Rect(wx, 0, 128 - wx, 64));
+          // 1. Power on: a line grows from the centre and opens like a shutter
+          if (m < 280) { int w = (int) (128 * ez(m / 280.0f)); it.horizontal_line(64 - w / 2, 32, w); }
+          else if (m < 700) { int o = (int) (32 * ez((m - 280) / 420.0f)); it.horizontal_line(0, 32 - o, 128); it.horizontal_line(0, 31 + o, 128); }
+          // 2. Logo (pixels of the 30x30 i_ha): house traces itself from the trunk gap
+          //    up to the peak, the tree grows, nodes pop, then it fills solid from below
+          const int LX = 2, LY = 13, SX = 36, TX = 47;
+          if (m >= 600) {
+            static const int8_t HL[5][2] = {{13, 29}, {1, 29}, {0, 28}, {0, 14}, {14, 0}};
+            static const int8_t HR[5][2] = {{16, 29}, {28, 29}, {29, 28}, {29, 14}, {15, 0}};
+            static const int8_t T1[2][2] = {{14, 29}, {14, 12}}, T2[2][2] = {{15, 29}, {15, 12}};
+            static const int8_t LBR[2][2] = {{13, 27}, {8, 22}}, RBR[2][2] = {{16, 22}, {21, 17}};
+            static const int8_t ND[3][3] = {{14, 9, 0}, {7, 22, 0}, {22, 17, 0}};
+            static const int16_t NT[3] = {1700, 1870, 2020};
+            const int fy = LY + 30 - (int) (31 * ez((m - 2300) / 450.0f));
+            it.start_clipping(display::Rect(0, 0, 128, std::max(0, fy)));
+            float f = (m - 600) / 900.0f;
+            stroke(HL, 5, f, LX, LY); stroke(HR, 5, f, LX, LY);
+            f = (m - 1350) / 350.0f;
+            stroke(T1, 2, f, LX, LY); stroke(T2, 2, f, LX, LY);
+            stroke(LBR, 2, (m - 1650) / 220.0f, LX, LY);
+            stroke(RBR, 2, (m - 1800) / 220.0f, LX, LY);
+            for (int i = 0; i < 3; i++) {
+              const int32_t a = m - NT[i];
+              if (a < 0) continue;
+              it.filled_circle(LX + ND[i][0], LY + ND[i][1], a < 120 ? 3 : 2);
+              if (a < 260) it.circle(LX + ND[i][0], LY + ND[i][1], 3 + (int) (3 * ez(a / 260.0f)));
+            }
+            it.end_clipping();
+            if (fy < LY + 30) {
+              it.start_clipping(display::Rect(0, std::max(0, fy), 128, 64 - std::max(0, fy)));
+              it.image(LX, LY, id(i_ha));
+              it.end_clipping();
+              if (fy > LY) it.horizontal_line(LX, fy, 30);
+            }
+            if (m > 3200 && !all_done && (m - 3200) % 1800 < 500)
+              it.circle(LX + 14, LY + 9, 4 + (int) (9 * ez(((m - 3200) % 1800) / 500.0f)));
+          }
+          // 3. Name types in, with a block cursor
+          if (m >= 2300) {
+            static const char NAME[] = "Schupfa Box";
+            const int n = std::min<int>(sizeof(NAME) - 1, (m - 2300) / 55);
+            const std::string sub(NAME, n);
+            it.print(SX, 0, id(f_mid), sub.c_str());
+            if (m < 3200 && (n < (int) sizeof(NAME) - 1 || (m / 200) % 2)) {
+              int x1, y1, w = 0, h;
+              if (n) it.get_text_bounds(0, 0, sub.c_str(), id(f_mid), TextAlign::TOP_LEFT, &x1, &y1, &w, &h);
+              it.filled_rectangle(n ? SX + w + 2 : SX, 3, 2, 11);
+            }
+          }
+          // 4. Steps with their real status: radio arcs while waiting, then a check
+          static const uint8_t ROW[3] = {18, 30, 42};
+          const char *lab[3] = {L("Wi-Fi", "WLAN"), "Home Assistant", "Bluetooth"};
+          for (int i = 0; i < ns && m >= shown[i]; i++) {
+            const int y = ROW[i], tw = (int) (81 * ez((m - shown[i]) / 300.0f));
+            if (tw > 0) { it.start_clipping(display::Rect(TX, y, tw, 13)); it.print(TX, y, id(f_small), lab[i]); it.end_clipping(); }
+            if (done[i] < 0 || m < done[i]) {
+              const int k = ((m - shown[i]) / 140) % 5;
+              for (int r = 2, c = 0; c < std::min(3, k); r += 3, c++)
+                for (int j = 0; j <= 90; j += 90 / (r * 2)) {
+                  const float a = j * 3.14159265f / 180;
+                  it.draw_pixel_at(SX + (int) floorf(r * cosf(a) + 0.5f), y + 11 - (int) floorf(r * sinf(a) + 0.5f));
+                }
+              it.draw_pixel_at(SX, y + 11);
+            } else {
+              static const int8_t CK[3][2] = {{0, 5}, {3, 8}, {9, 2}};
+              const int32_t a = m - done[i];
+              stroke(CK, 3, a / 220.0f, SX, y + 1);
+              if (a < 280) it.circle(SX + 4, y + 7, 4 + (int) (6 * ez(a / 280.0f)));
+            }
+          }
+          // 5. Progress bar: creeps while a step runs, completes its third on the tick
+          if (m >= 3000) {
+            float p = 0;
+            for (int i = 0; i < ns && m >= shown[i]; i++) {
+              auto c = [&](int32_t u) { return 0.6f * (1 - expf(-(u - shown[i]) / 1500.0f)); };
+              if (done[i] < 0 || m < done[i]) p += c(m);
+              else p += c(done[i]) + (1 - c(done[i])) * ez((m - done[i]) / 300.0f);
+            }
+            const int bw = (int) (120 * ez((m - 3000) / 300.0f)), fw = (int) (120 * p / 3);
+            it.rectangle(64 - bw / 2 - 2, 58, bw + 4, 6);
+            if (fw && bw >= 120) {
+              it.filled_rectangle(4, 60, fw, 2);
+              const int sx = 4 + (m / 25) % 160 - 20;
+              for (int x = std::max(4, sx); x < std::min(4 + fw, sx + 3); x++) it.vertical_line(x, 60, 2, COLOR_OFF);
+            }
+          }
+          if (!wx) return;
+          it.end_clipping();
+          it.vertical_line(wx, 0, 64);
+          it.start_clipping(display::Rect(0, 0, wx, 64));   // the pages draw into the uncovered part
+        }
+      }
+
+      // No Wi-Fi for a minute (the setup hotspot is open): setup steps
+      if (!wifi_ok && t - id(wifi_seen) > 60000) {
         it.print(0, 0, id(f_mid), L("Setup", "Einrichtung"));
         it.print(0, 17, id(f_small), L("1. Join WiFi:", "1. WLAN verbinden:"));
         it.print(8, 29, id(f_small), "${setup_ssid}");
