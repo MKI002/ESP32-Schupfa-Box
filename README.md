@@ -201,6 +201,29 @@ and the assembly in four pictures are in **[case/](case/README.md#assembly)**.
   </tr>
 </table>
 
+### Built
+
+The real thing, printed in PLA and assembled with the screws from a standard M2/M3 assortment:
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/build/build-display.jpg" alt="OLED mounted on the printed front plate with M2 screws and nuts, jumper wires plugged in"></td>
+    <td width="50%"><img src="docs/images/build/build-antenna.jpg" alt="SMA bulkhead connector screwed into the side wall of the body, pigtail to the ESP32 inside"></td>
+  </tr>
+  <tr>
+    <td><b>Display on the front plate</b><br>four M2 screws and nuts, the four jumper wires plugged in</td>
+    <td><b>Antenna connector</b><br>the SMA bulkhead sits in the side wall, the pigtail runs to the U.FL socket</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/build/build-alignment.jpg" alt="Display test frame: a one-pixel border and a centre cross seen through the case window"></td>
+    <td><img src="docs/images/build/build-finished.jpg" alt="The finished box in a hand, showing the six-hour history on the display"></td>
+  </tr>
+  <tr>
+    <td><b>Display test frame</b><br>border and cross show that the window sits right on the lit area</td>
+    <td><b>Finished</b><br>the six-hour production history on the display</td>
+  </tr>
+</table>
+
 All dimensions in one drawing, generated from the CAD model:
 
 <p align="center">
