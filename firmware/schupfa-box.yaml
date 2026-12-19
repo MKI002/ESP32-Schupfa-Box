@@ -482,7 +482,7 @@ display:
           else if (m < 700) { int o = (int) (32 * ez((m - 280) / 420.0f)); it.horizontal_line(0, 32 - o, 128); it.horizontal_line(0, 31 + o, 128); }
           // 2. Logo (pixels of the 30x30 i_ha): house traces itself from the trunk gap
           //    up to the peak, the tree grows, nodes pop, then it fills solid from below
-          const int LX = 2, LY = 13, SX = 36, TX = 47;
+          const int LX = 0, LY = 13, SX = 34, TX = 47;   // check to label 5 px, like the bars on the System page
           if (m >= 600) {
             static const int8_t HL[5][2] = {{13, 29}, {1, 29}, {0, 28}, {0, 14}, {14, 0}};
             static const int8_t HR[5][2] = {{16, 29}, {28, 29}, {29, 28}, {29, 14}, {15, 0}};
@@ -541,7 +541,7 @@ display:
                 }
               it.draw_pixel_at(SX, y + 11);
             } else {
-              static const int8_t CK[3][2] = {{0, 5}, {3, 8}, {9, 2}};
+              static const int8_t CK[3][2] = {{0, 4}, {3, 7}, {8, 1}};
               const int32_t a = m - done[i];
               stroke(CK, 3, a / 220.0f, SX, y + 1);
               if (a < 280) it.circle(SX + 4, y + 7, 4 + (int) (6 * ez(a / 280.0f)));

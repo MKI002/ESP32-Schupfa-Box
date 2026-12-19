@@ -43,8 +43,8 @@ TRUNK = [(14, 29), (14, 12)]
 BR_L = [(13, 27), (8, 22)]
 BR_R = [(16, 22), (21, 17)]
 NODES = [(14, 9), (7, 22), (22, 17)]
-LX, LY = 2, 13          # logo position
-SX, TX = 36, 47         # status icon slot and text column
+LX, LY = 0, 13          # logo position
+SX, TX = 34, 47         # status icon slot and text column (5 px gap, like the System page)
 ROWS = (18, 30, 42)
 
 
@@ -137,7 +137,7 @@ def boot(d, t, ev, L, page):
             d.pixel(SX, y + 11)
         else:
             a = t - done[i]
-            stroke(d, [(0, 5), (3, 8), (9, 2)], a / 220, SX, y + 1)
+            stroke(d, [(0, 4), (3, 7), (8, 1)], a / 220, SX, y + 1)
             if a < 280: d.circle(cx, cy, 4 + int(6 * ez(a / 280)))
 
     # 5. Progress bar: creeps while a step runs, jumps on to the third when it ticks
@@ -164,7 +164,7 @@ def boot(d, t, ev, L, page):
 
 def render(fonts, images, ev, lang, ms, step=40, scale=4, case=None):
     L = lambda en, de: de if lang == "de" else en
-    st = {"P": 0.0, "E": 5.3, "bt": "Night mode", "phase": "asleep", "page": "moon", "lang": lang, "hist": day_history()}
+    st = {"P": 4.82, "E": 18.4, "bt": "Connected", "page": "live", "lang": lang, "hist": day_history()}  # same values as the page renders
     frames = []
     for t in range(0, ms, step):
         d = ClipDisplay(fonts, images)
