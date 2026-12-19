@@ -257,7 +257,7 @@ More in the [troubleshooting table](docs/SETUP.md#troubleshooting) of the setup 
 - [x] Daylight run at a Sunny Tripower TL from 2013: Bluetooth logon, all values, total energy matches the inverter display
 - [x] PVOutput upload checked against a live system
 - [x] First full day: good night in the evening, Bluetooth link an hour before sunrise, good morning with the first watts, 0 W through the night
-- [ ] Case test print
+- [x] Case test print
 
 ## Repository layout
 
