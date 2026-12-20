@@ -97,14 +97,17 @@ class Display:
     def circle(self, cx, cy, r, c=1): self._circle(cx, cy, r, c, False)
     def fcircle(self, cx, cy, r, c=1): self._circle(cx, cy, r, c, True)
 
-    def image(self, x, y, name, inv=False):
+    def image(self, x, y, name, c=None):
+        """c=None: opaque binary image (on and off pixels drawn); c=0/1: transparent
+        image (transparency: chroma_key), only the lit pixels are drawn in colour c."""
         data, w, h = self.images[name]
         w8 = (w + 7) // 8 * 8
         for iy in range(h):
             for ix in range(w):
                 pos = ix + iy * w8
                 on = bool(data[pos // 8] & (0x80 >> (pos % 8)))
-                self.pixel(x + ix, y + iy, int(on != inv))
+                if c is None: self.pixel(x + ix, y + iy, int(on))
+                elif on: self.pixel(x + ix, y + iy, c)
 
     def text(self, x, y, font, s, align="tl"):
         f = self.fonts[font]
@@ -148,6 +151,17 @@ def sinf(v): return math.sin(v)
 def cosf(v): return math.cos(v)
 def lr(v): return int(math.floor(abs(v) + 0.5)) * (1 if v >= 0 else -1)   # lroundf
 
+
+RUNE = ('....##....', '....###...', '....####..', '....##.##.', '##..##..##', '.##.##.##.', '..######..', '...####...', '....##....', '...####...', '..######..', '.##.##.##.', '##..##..##', '....##.##.', '....####..', '....###...', '....##....')   # hand-drawn 10 x 17 Bluetooth rune
+
+
+def rune(d, x, y, c):
+    for j, row in enumerate(RUNE):
+        for i, ch in enumerate(row):
+            if ch == '#': d.pixel(x - 5 + i, y - 8 + j, c)
+
+
+HA17 = ('........#........', '.......###.......', '......#####......', '.....#######.....', '....#########....', '...####...####...', '..#####...#####..', '.######...######.', '########.########', '########.##...###', '########.##...###', '###...##.##...###', '###...##.#.######', '###...##..#######', '######.#.########', '#######..########', '.#######.#######.')   # hand-drawn 17 px Home Assistant logo
 
 SHEEP = (("..#.#.#..##.", ".#######.###", "#########.##", "#########...", ".#######....", "..#....#....", "..#....#...."),
          ("..#.#.#..##.", ".#######.###", "#########.##", "#########...", ".#######....", ".#......#...", "............"))
@@ -262,7 +276,7 @@ def frame(d, t, st):
                     if pa < 0 or pa > 1400: continue
                     if pa < 120: beat = True
                     if pa <= 1000:
-                        u = pa / 1000.0; e = 1 - (1 - u) ** 3; r = 8 + 9 * e
+                        u = pa / 1000.0; e = 1 - (1 - u) ** 3; r = 12 + 5 * e
                         if u < 0.45: d.circle(cx, cy, int(r))
                         else:
                             stp, n = (2 if u < 0.75 else 4), int(6.2832 * r)
@@ -280,22 +294,22 @@ def frame(d, t, st):
             sa = a * 6.2832 / 2400.0
             for q in range(4):
                 an = sa - q * 0.16
-                x, y = cx + lr(math.cos(an) * 12), cy + lr(math.sin(an) * 12)
+                x, y = cx + lr(math.cos(an) * 14), cy + lr(math.sin(an) * 14)
                 if q == 0:
                     for px_, py_ in ((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)): d.pixel(px_, py_)
                 elif q != 2: d.pixel(x, y)
-            if beat: d.fcircle(cx, cy, 9); d.image(cx - 6, cy - 6, "i_bt", inv=True)
-            else: d.image(cx - 6, cy - 6, "i_bt")
+            if beat: d.fcircle(cx, cy, 11); rune(d, cx, cy, 0)
+            else: rune(d, cx, cy, 1)
         else:
             u = fa / 900.0
             if u < 0.45:
                 for q in range(3):
                     r = int((17 - q * 4) * (1 - ease(u / 0.45)))
-                    if r > 9: d.circle(cx, cy, r)
+                    if r > 12: d.circle(cx, cy, r)
             pop = max(0.0, min(1.0, (u - 0.4) / 0.25))
-            if pop <= 0: d.image(cx - 6, cy - 6, "i_bt")
+            if pop <= 0: rune(d, cx, cy, 1)
             else:
-                d.fcircle(cx, cy, lr(9 * ease(pop) + 3 * math.sin(pop * 3.1416)))
+                d.fcircle(cx, cy, lr(11 * ease(pop) + 3 * math.sin(pop * 3.1416)))
                 if pop > 0.6:
                     for w in range(2):
                         d.line(cx - 4, cy + w - 1, cx - 1, cy + w + 2, 0)
@@ -438,8 +452,11 @@ def frame(d, t, st):
         r = -61.0 if dm else st.get("rssi", -61.0)
         q = 74.0 if dm else (st.get("bt_sig", 74.0) if conn else math.nan)
         kick = st.get("kick", 0)
-        if ha or (a // 700) % 2 == 0: d.image(ox + 3, 3, "i_ha16")
-        X0, X1, MY = 23, 124, 12
+        if ha or (a // 700) % 2 == 0:
+            for y, row in enumerate(HA17):
+                for x, ch in enumerate(row):
+                    if ch == "#": d.pixel(ox + 3 + x, 3 + y)
+        X0, X1, MY = 23, 124, 11
         if not ha:
             for x in range(X0, X1 + 1, 3): d.pixel(ox + x, MY)
         else:
