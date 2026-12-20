@@ -639,12 +639,12 @@ display:
           // 1. Power on: a line grows from the centre and opens like a shutter
           if (m < 280) { int w = (int) (128 * ez(m / 280.0f)); it.horizontal_line(64 - w / 2, 32, w); }
           else if (m < 700) { int o = (int) (32 * ez((m - 280) / 420.0f)); it.horizontal_line(0, 32 - o, 128); it.horizontal_line(0, 31 + o, 128); }
-          // 2. Logo (pixels of the 30x30 i_ha): house traces itself from the trunk gap
+          // 2. Logo (pixels of the 30x30 i_ha): house traces itself from the middle of the base
           //    up to the peak, the tree grows, nodes pop, then it fills solid from below
           const int LX = 0, LY = 13, SX = 34, TX = 47;   // check to label 5 px, like the bars on the System page
           if (m >= 600) {
-            static const int8_t HL[5][2] = {{13, 29}, {1, 29}, {0, 28}, {0, 14}, {14, 0}};
-            static const int8_t HR[5][2] = {{16, 29}, {28, 29}, {29, 28}, {29, 14}, {15, 0}};
+            static const int8_t HL[5][2] = {{14, 29}, {1, 29}, {0, 28}, {0, 14}, {14, 0}};
+            static const int8_t HR[5][2] = {{15, 29}, {28, 29}, {29, 28}, {29, 14}, {15, 0}};
             static const int8_t T1[2][2] = {{14, 29}, {14, 12}}, T2[2][2] = {{15, 29}, {15, 12}};
             static const int8_t LBR[2][2] = {{13, 27}, {8, 22}}, RBR[2][2] = {{16, 22}, {21, 17}};
             static const int8_t ND[3][3] = {{14, 9, 0}, {7, 22, 0}, {22, 17, 0}};

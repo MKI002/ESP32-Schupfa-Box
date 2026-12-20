@@ -36,9 +36,9 @@ def ez(f):
     f = max(0.0, min(1.0, f)); return f * f * (3 - 2 * f)
 
 # Logo strokes in pixels of the 30x30 i_ha bitmap: two halves of the house from the
-# trunk gap up to the roof peak, the trunk, two branches; nodes pop at their ends.
-HOUSE_L = [(13, 29), (1, 29), (0, 28), (0, 14), (14, 0)]
-HOUSE_R = [(16, 29), (28, 29), (29, 28), (29, 14), (15, 0)]
+# middle of the base up to the roof peak, the trunk, two branches; nodes pop at their ends.
+HOUSE_L = [(14, 29), (1, 29), (0, 28), (0, 14), (14, 0)]
+HOUSE_R = [(15, 29), (28, 29), (29, 28), (29, 14), (15, 0)]
 TRUNK = [(14, 29), (14, 12)]
 BR_L = [(13, 27), (8, 22)]
 BR_R = [(16, 22), (21, 17)]
