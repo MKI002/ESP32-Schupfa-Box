@@ -11,23 +11,7 @@ from PIL import Image
 from render_display import Display, parse_main, frame as page_frame, day_history, W, H
 
 
-class ClipDisplay(Display):
-    """Display with ESPHome's clipping stack (start_clipping / end_clipping)."""
-    def __init__(self, *a):
-        super().__init__(*a); self.clips = []
-
-    def pixel(self, x, y, c=1):
-        if self.clips:
-            x0, y0, x1, y1 = self.clips[-1]
-            if not (x0 <= int(x) < x1 and y0 <= int(y) < y1): return
-        super().pixel(x, y, c)
-
-    def clip(self, x, y, w, h):  # nested clips intersect, as in ESPHome
-        r = (x, y, x + w, y + h)
-        if self.clips:
-            o = self.clips[-1]; r = (max(r[0], o[0]), max(r[1], o[1]), min(r[2], o[2]), min(r[3], o[3]))
-        self.clips.append(r)
-    def unclip(self): self.clips.pop()
+ClipDisplay = Display  # clipping lives in Display now
 
 
 # ---- port of the firmware boot block ---------------------------------------------

@@ -37,11 +37,23 @@ class Display:
     def __init__(self, fonts, images):
         self.px = bytearray(W * H)
         self.fonts, self.images = fonts, images
+        self.clips = []
 
     def pixel(self, x, y, c=1):
         x, y = int(x), int(y)
+        if self.clips:
+            x0, y0, x1, y1 = self.clips[-1]
+            if not (x0 <= x < x1 and y0 <= y < y1): return
         if 0 <= x < W and 0 <= y < H:
             self.px[y * W + x] = c
+
+    def clip(self, x, y, w, h):  # start_clipping / end_clipping; nested clips intersect
+        r = (x, y, x + w, y + h)
+        if self.clips:
+            o = self.clips[-1]; r = (max(r[0], o[0]), max(r[1], o[1]), min(r[2], o[2]), min(r[3], o[3]))
+        self.clips.append(r)
+
+    def unclip(self): self.clips.pop()
 
     def hline(self, x, y, w, c=1):
         for i in range(x, x + w): self.pixel(i, y, c)
@@ -85,13 +97,14 @@ class Display:
     def circle(self, cx, cy, r, c=1): self._circle(cx, cy, r, c, False)
     def fcircle(self, cx, cy, r, c=1): self._circle(cx, cy, r, c, True)
 
-    def image(self, x, y, name):
+    def image(self, x, y, name, inv=False):
         data, w, h = self.images[name]
         w8 = (w + 7) // 8 * 8
         for iy in range(h):
             for ix in range(w):
                 pos = ix + iy * w8
-                self.pixel(x + ix, y + iy, 1 if data[pos // 8] & (0x80 >> (pos % 8)) else 0)
+                on = bool(data[pos // 8] & (0x80 >> (pos % 8)))
+                self.pixel(x + ix, y + iy, int(on != inv))
 
     def text(self, x, y, font, s, align="tl"):
         f = self.fonts[font]
@@ -133,6 +146,19 @@ class Display:
 
 def sinf(v): return math.sin(v)
 def cosf(v): return math.cos(v)
+def lr(v): return int(math.floor(abs(v) + 0.5)) * (1 if v >= 0 else -1)   # lroundf
+
+
+SHEEP = (("..#.#.#..##.", ".#######.###", "#########.##", "#########...", ".#######....", "..#....#....", "..#....#...."),
+         ("..#.#.#..##.", ".#######.###", "#########.##", "#########...", ".#######....", ".#......#...", "............"))
+
+
+def rnd(s, i):
+    """Same hash as rnd() in the display lambda: 0..1 from a seed and an index."""
+    M = 0xFFFFFFFF
+    x = (s * 0x9E3779B9 + i) & M
+    x ^= x >> 16; x = (x * 0x7FEB352D) & M; x ^= x >> 15; x = (x * 0x846CA68B) & M; x ^= x >> 16
+    return (x & 0xFFFF) / 65535.0
 
 
 def frame(d, t, st):
@@ -220,28 +246,162 @@ def frame(d, t, st):
             pw = int(84 * ease((a - 7000.0) / 600.0))
             d.frect(ox + 44 + pw, 18, 84 - pw, 28, 0); d.frect(ox + 44 + pw, 48, 84 - pw, 16, 0)
 
-    def search(ox):
-        cx, cy = ox + 16, 30
-        for k in range(2):
-            r = ((t // 35) + k * 14) % 28
-            if r > 7: d.circle(cx, cy, r)
-        d.image(cx - 6, cy - 6, "i_bt")
+    def search(ox, fa=-1):
+        # Finding SMA: pings with a heartbeat, rings easing out and fading, sparks,
+        # a satellite, the status sliding in, hopping dots; fa >= 0: the found moment
+        ss = st.get("seed", 12345) | 1
+        a = t if fa < 0 else st.get("search_ms", 4000)
+        cx, cy = ox + 19, 31
+        beat = False
+        if fa < 0:
+            s, j = 300, 0
+            while j < 2000 and s <= a:
+                for dbl in range(2):
+                    if dbl and rnd(ss, 3000 + j) > 0.2: break
+                    pa = a - (s + dbl * 230)
+                    if pa < 0 or pa > 1400: continue
+                    if pa < 120: beat = True
+                    if pa <= 1000:
+                        u = pa / 1000.0; e = 1 - (1 - u) ** 3; r = 8 + 9 * e
+                        if u < 0.45: d.circle(cx, cy, int(r))
+                        else:
+                            stp, n = (2 if u < 0.75 else 4), int(6.2832 * r)
+                            for i in range(0, n, stp): d.pixel(cx + lr(math.cos(i / r) * r), cy + lr(math.sin(i / r) * r))
+                    else:
+                        for q in range(3):
+                            sa = pa - 1000 - q * 60
+                            if sa < 0 or sa > 220: continue
+                            an = rnd(ss, 4000 + j * 8 + dbl * 4 + q) * 6.2832
+                            x, y = cx + lr(math.cos(an) * 17), cy + lr(math.sin(an) * 17)
+                            d.pixel(x, y)
+                            if sa < 90:
+                                for px_, py_ in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)): d.pixel(px_, py_)
+                s += 900 + int(rnd(ss, 3500 + j) * 500); j += 1
+            sa = a * 6.2832 / 2400.0
+            for q in range(4):
+                an = sa - q * 0.16
+                x, y = cx + lr(math.cos(an) * 12), cy + lr(math.sin(an) * 12)
+                if q == 0:
+                    for px_, py_ in ((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)): d.pixel(px_, py_)
+                elif q != 2: d.pixel(x, y)
+            if beat: d.fcircle(cx, cy, 9); d.image(cx - 6, cy - 6, "i_bt", inv=True)
+            else: d.image(cx - 6, cy - 6, "i_bt")
+        else:
+            u = fa / 900.0
+            if u < 0.45:
+                for q in range(3):
+                    r = int((17 - q * 4) * (1 - ease(u / 0.45)))
+                    if r > 9: d.circle(cx, cy, r)
+            pop = max(0.0, min(1.0, (u - 0.4) / 0.25))
+            if pop <= 0: d.image(cx - 6, cy - 6, "i_bt")
+            else:
+                d.fcircle(cx, cy, lr(9 * ease(pop) + 3 * math.sin(pop * 3.1416)))
+                if pop > 0.6:
+                    for w in range(2):
+                        d.line(cx - 4, cy + w - 1, cx - 1, cy + w + 2, 0)
+                        d.line(cx - 1, cy + w + 2, cx + 4, cy + w - 3, 0)
         d.text(ox + 40, 4, "f_mid", L("Finding SMA", "Suche SMA"))
-        d.text(ox + 40, 24, "f_small", (bts or L("Starting", "Start"))[:14])
-        for i in range((t // 400) % 4): d.fcircle(ox + 42 + i * 6, 44, 1)
+        cur = (bts or L("Starting", "Start"))[:14]
+        if "_st1" not in st: st.update(_st0="", _st1=cur, _stc=-1000)   # a still frame shows the status
+        if cur != st["_st1"]: st["_st0"], st["_st1"], st["_stc"] = st["_st1"], cur, t
+        se = ease((t - st["_stc"]) / 350.0)
+        d.clip(ox + 40, 22, 88, 14)
+        d.text(ox + 40, 24 - int(14 * se), "f_small", st["_st0"])
+        d.text(ox + 40, 38 - int(14 * se), "f_small", st["_st1"])
+        d.unclip()
+        if fa < 0:
+            for i in range(3):
+                ph = math.fmod((a + 3000 - i * 160) / 1100.0, 1.0)
+                hop = lr(4 * math.sin(ph / 0.35 * 3.1416)) if ph < 0.35 else 0
+                d.fcircle(ox + 43 + i * 7, 47 - hop, 1)
 
     def moon(ox, greet=True):
-        d.fcircle(ox + 18, 30, 12); d.fcircle(ox + 24, 25, 11, 0)
-        S = [(4,4),(36,10),(12,54),(40,44),(60,58),(122,4),(104,52),(30,60),(122,44),(76,50)]
-        for i, (sx_, sy_) in enumerate(S):
-            ph = ((t // 200) + i * 7) % 13
-            x, y = ox + sx_, sy_
-            if ph < 9: d.pixel(x, y)
-            if ph == 0:
-                for a, b in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)): d.pixel(a, b)
-        d.text(ox + 30, 22 - (t // 150) % 20, "f_small", "z")
-        if greet: d.text(ox + 48, 8, "f_mid", L("Good night", "Gute Nacht"))
-        d.text(ox + 48, 30, "f_small", fmtE(E))
+        # Night: rising crescent, a random sky of three star kinds, shooting stars low
+        # over the ground, z's in a soft S, a cameo now and then, the text wipes in
+        ns = st.get("seed", 12345) | 1
+        a = t
+        mx = ox + 18
+        my = 30 + (1 if math.sin(a * 0.0010472) > 0 else 0) + int(40 * (1 - ease(a / 1200.0)))
+        c, ci = 6000 + int(rnd(ns, 3000) * 6000), 0
+        while c + 7000 <= a and ci < 500: ci += 1; c += 20000 + int(rnd(ns, 3000 + ci) * 10000)
+        ck = st.get("cameo", int(rnd(ns, 3500 + ci) * 1.99))   # 0 satellite, 1 sheep
+        ca = a - c
+        sheep = ck == 1 and 0 <= ca < 5000
+        sx, sy = [], []
+        want = 12 + int(rnd(ns, 0) * 4.99)
+        i = 1
+        while len(sx) < want and i < 300:
+            x, y = 4 + int(rnd(ns, 2 * i) * 120), 4 + int(rnd(ns, 2 * i + 1) * 56)
+            bad = (x < 38 and 12 < y < 48) or (22 < x < 48 and y < 27) or (x > 43 and 3 < y < 47)
+            for j in range(len(sx)):
+                if bad: break
+                bad = abs(sx[j] - x) + abs(sy[j] - y) < 10
+            if not bad: sx.append(x); sy.append(y)
+            i += 1
+        for i in range(len(sx)):
+            pa = a - 300 - i * 70
+            if pa < 0: continue
+            kind = int(rnd(ns, 500 + i) * 2.99)
+            per, ph = 1500 + rnd(ns, 600 + i) * 3500, rnd(ns, 700 + i) * 6.2832
+            v = 1.0 if pa < 220 else 0.5 + 0.5 * math.sin(a * 6.2832 / per + ph)
+            x, y = ox + sx[i], sy[i]
+            if kind == 0:
+                if v > 0.3: d.pixel(x, y)
+                continue
+            if v > 0.12: d.pixel(x, y)
+            r = (1 if v > 0.75 else 0) if kind == 1 else int(v * 3.99)
+            for j in range(1, r + 1):
+                d.pixel(x - j, y); d.pixel(x + j, y); d.pixel(x, y - j); d.pixel(x, y + j)
+        s, j = 2500 + int(rnd(ns, 900) * 4000), 0
+        while s + 700 <= a and j < 2000: j += 1; s += 4000 + int(rnd(ns, 900 + j) * 8000)
+        if s <= a < s + 700 and not sheep:
+            u = (a - s) / 600.0; uc = min(1.0, u)
+            lf = rnd(ns, 1200 + j) < 0.5
+            x0 = 92 + rnd(ns, 1300 + j) * 30 if lf else 6 + rnd(ns, 1300 + j) * 30
+            y0 = 47 + rnd(ns, 1400 + j) * 3
+            ln, an = 30 + rnd(ns, 1500 + j) * 15, (5 + rnd(ns, 1600 + j) * 9) * 0.017453
+            dx, dy = (-1 if lf else 1) * math.cos(an), math.sin(an)
+            hd = ln * (1 - (1 - uc) ** 2)
+            tl = min(hd, 14.0) * (1.0 if u < 0.75 else max(0.0, (1.1667 - u) * 2.4))
+            for dd in range(int(tl) + 1):
+                if dd >= 5 and (dd % 2 if dd < 9 else dd % 3): continue
+                if dd == 0 and u >= 1: continue
+                d.pixel(ox + int(x0 + dx * (hd - dd)), int(y0 + dy * (hd - dd)))
+        d.fcircle(mx, my, 12); d.fcircle(mx + 6, my - 5, 11, 0)
+        s, j = 900, 0
+        while j < 400 and s <= a:
+            za = a - s
+            if za < 3000:
+                u = za / 3000.0
+                zs = 3 if u < 0.3 else 4 if u < 0.6 else 5
+                dz = 1 if u < 0.8 else 2 if u < 0.92 else 3
+                zx = mx + 11 + lr(u * 7 + 2.5 * math.sin(u * 6.2832)); zy = my - 10 - int(u * 20)
+                for q in range(zs):
+                    for px_, py_ in ((zx + q, zy), (zx + zs - 1 - q, zy + q), (zx + q, zy + zs - 1)):
+                        if (px_ + py_ + j) % dz == 0: d.pixel(px_, py_)
+            s += 1200 + int(rnd(ns, 2000 + j) * 1300); j += 1
+        if ck == 0 and 0 <= ca < 7000:
+            lrr = rnd(ns, 3600 + ci) < 0.5
+            x = ca * 132 // 7000 - 2
+            if (ca // 250) % 4: d.pixel(ox + (x if lrr else 127 - x), 1 + int(rnd(ns, 3700 + ci) * 2))
+        elif sheep:
+            fx = ox + 64
+            d.frect(fx - 3, 55, 9, 9, 0)
+            d.vline(fx - 2, 56, 7); d.vline(fx + 3, 56, 7); d.hline(fx - 2, 58, 6); d.hline(fx - 2, 60, 6)
+            sx0 = ox - 14 + ca * 160 // 5000
+            up = fx - 17 < sx0 < fx + 6
+            hop = lr(10 * math.sin((sx0 - fx + 17) * 3.1416 / 23)) if up else (ca // 180) % 2
+            sy0 = 56 - hop
+            d.frect(sx0 - 1, sy0 - 1, 14, 9, 0)
+            for y, row in enumerate(SHEEP[1 if up else 0]):
+                for x, ch in enumerate(row):
+                    if ch == "#": d.pixel(sx0 + x, sy0 + y)
+        ww = int(80 * ease((a - 400) / 700.0))
+        if ww > 0:
+            d.clip(ox + 48, 0, ww, 64)
+            if greet: d.text(ox + 48, 8, "f_mid", L("Good night", "Gute Nacht"))
+            d.text(ox + 48, 30, "f_small", fmtE(E))
+            d.unclip()
 
     def chart(ox):
         if dm:
@@ -267,28 +427,69 @@ def frame(d, t, st):
         if (t // 400) % 2: d.fcircle(x0 + n - 1, py, 2)
 
     def sysp(ox):
-        d.image(ox, 0, "i_ha")
-        d.text(ox + 34, 0, "f_small", "Home Assistant")
-        d.text(ox + 34, 12, "f_small", L("connected", "verbunden") if st.get("ha", True) else L("disconnected", "getrennt"))
-        d.text(ox + 34, 23, "f_small", st.get("ip", "192.168.1.50"))
-        r = st.get("rssi", -61.0)
-        bars = 0 if math.isnan(r) else 4 if r > -55 else 3 if r > -65 else 2 if r > -75 else 1
-        for i in range(4):
-            bh, bx = 3 + i * 3, ox + i * 4
-            by = 47 - bh
-            (d.frect if i < bars else d.rect)(bx, by, 3, bh)
-        d.text(ox + 20, 36, "f_small", L("WiFi", "WLAN") if math.isnan(r) else "%s %.0f dBm" % (L("WiFi", "WLAN"), r))
-        q = 74.0 if dm else (st.get("bt_sig", 74.0) if conn else float("nan"))
-        qb = 0 if math.isnan(q) else 4 if q > 75 else 3 if q > 50 else 2 if q > 25 else 1
-        for i in range(4):
-            bh, bx = 3 + i * 3, ox + i * 4
-            (d.frect if i < qb else d.rect)(bx, 62 - bh, 3, bh)
-        d.text(ox + 20, 51, "f_small", ("BT " + (bts or "-")[:12]) if math.isnan(q) else "BT %.0f %%" % q)
-        if conn and (t // 500) % 2: d.fcircle(ox + 124, 57, 2)
+        # System: small logo + heartbeat (= the Home Assistant link), Wi-Fi and BT bars,
+        # footer flips between IP and uptime
+        ys = st.get("seed", 12345) | 1
+        a = t
+        ha = dm or st.get("ha", True)
+        r = -61.0 if dm else st.get("rssi", -61.0)
+        q = 74.0 if dm else (st.get("bt_sig", 74.0) if conn else math.nan)
+        kick = st.get("kick", 0)
+        if ha or (a // 700) % 2 == 0: d.image(ox + 3, 3, "i_ha16")
+        X0, X1, MY = 23, 124, 12
+        if not ha:
+            for x in range(X0, X1 + 1, 3): d.pixel(ox + x, MY)
+        else:
+            PASS = 2200; k = a // PASS
+            hx = X0 + (a % PASS) * (X1 - X0 + 1) // PASS
+            def yat(pk, x):
+                sp = X0 + 30 + int(rnd(ys, 100 + pk) * 50)
+                dk = pk * PASS - kick
+                h = (5 + rnd(ys, 200 + pk) * 2) * (1.25 if kick and 0 <= dk < PASS else 1.0)
+                dd = x - sp
+                return (MY - 1 if -7 <= dd <= -5 else MY + 1 if dd == 0 else MY - lr(h * 0.5) if dd == 1 else MY - lr(h) if dd == 2
+                        else MY + lr(h * 0.25) if dd == 3 else MY + lr(h * 0.5) if dd == 4 else MY)
+            px_, py_ = -1, 0
+            for x in range(X0, X1 + 1):
+                if hx < x <= hx + 4: px_ = -1; continue
+                if x > hx and k == 0: break
+                y = yat(k if x <= hx else k - 1, x)
+                if px_ >= 0: d.line(ox + px_, py_, ox + x, y)
+                else: d.pixel(ox + x, y)
+                px_, py_ = x, y
+            d.fcircle(ox + hx, yat(k, hx), 1)
+        e = 1 - (1 - max(0.0, min(1.0, (a - 150) / 900.0))) ** 3
+        w1, w2 = d.width("f_mid", L("WiFi", "WLAN")), d.width("f_mid", "BT")
+        wn, wu = d.width("f_mid", "-88"), d.width("f_small", "dBm")
+        bx0, bx1 = 3 + max(w1, w2) + 6, 124 - wn - 2 - wu - 6
+        def row(by, lab, val, lo, hi, unit, none):
+            d.text(ox + 3, by, "f_mid", lab, "bl")
+            if math.isnan(val): d.text(ox + bx0, by, "f_small", none, "bl"); return
+            fr = max(0.0, min(1.0, (val - lo) / (hi - lo)))
+            bw = bx1 - bx0 + 1; fw_ = lr((bw - 4) * fr * e)
+            d.rect(ox + bx0, by - 8, bw, 7)
+            if fw_ > 0: d.frect(ox + bx0 + 2, by - 6, fw_, 3)
+            uw = d.width("f_small", unit)
+            d.text(ox + 124, by, "f_small", unit, "br")
+            d.text(ox + 122 - uw, by, "f_mid", "%.0f" % (lo + (val - lo) * e), "br")
+        row(33, L("WiFi", "WLAN"), r, -90, -40, "dBm", L("searching", "suche"))
+        row(48, "BT", q, 0, 100, "%", (bts or "--")[:14])
+        up = 274200 if dm else st.get("up", 274200)
+        ft = [st.get("ip", "192.168.1.50"),
+              "%s %d %s %d h" % (L("up", "seit"), up // 86400, L("d", "T"), up // 3600 % 24) if up >= 86400
+              else "%s %d h %d min" % (L("up", "seit"), up // 3600, up // 60 % 60) if up >= 3600
+              else "%s %d min" % (L("up", "seit"), up // 60)]
+        sl = a // 4000
+        fe = 1.0 if sl == 0 else ease((a % 4000) / 300.0)
+        d.clip(ox, 50, 128, 13)
+        d.text(ox + 64, 60 - int(12 * fe), "f_small", ft[(sl + 1) % 2], "bc")
+        d.text(ox + 64, 72 - int(12 * fe), "f_small", ft[sl % 2], "bc")
+        d.unclip()
 
     if "page" in st:  # render one page without rotation
         {"live": live, "search": search, "night": moon, "moon": lambda ox: moon(ox, False), "chart": chart,
-         "system": sysp, "morning": lambda ox: morning(ox, t)}[st["page"]](0); return
+         "system": sysp, "morning": lambda ox: morning(ox, t),
+         "found": lambda ox: search(ox, t)}[st["page"]](0); return
     if not dm and phase == "morning": morning(0, t); return
     if not dm and phase == "evening": moon(0, True); return
     PER, TR = st.get("per", 30000), 450  # page_seconds in the firmware
@@ -332,9 +533,9 @@ if __name__ == "__main__":
         "page-live-low-power.png": (1800, dict(base, P=0.64, E=2.1, arc=0.12, page="live")),
         "page-history.png": (1200, dict(base, page="chart")),
         "page-history-collecting.png": (1200, dict(base, hist=[], page="chart")),
-        "page-system.png": (1000, dict(base, page="system")),
-        "page-searching-sma.png": (700, dict(base, bt="Connecting", page="search")),
-        "page-night.png": (600, dict(base, bt="Night mode", page="night")),
+        "page-system.png": (3300, dict(base, page="system")),
+        "page-searching-sma.png": (1300, dict(base, bt="Connecting", page="search")),
+        "page-night.png": (2200, dict(base, bt="Night mode", page="night", seed=141)),
         "page-good-morning.png": (9000, dict(base, P=0.18, E=0.1, page="morning")),
         "setup-wifi-en.png": (0, dict(wifi=False)),
         "setup-wifi-de.png": (0, dict(wifi=False, lang="de")),
@@ -344,9 +545,19 @@ if __name__ == "__main__":
         render(fonts, images, t, st).png(6).save(out / name)
     gif(fonts, images, out / "anim-live.gif", dict(base, page="live"), 0, 4000)
     gif(fonts, images, out / "anim-history.gif", dict(base, demo=True, page="chart"), 0, 4000)
-    gif(fonts, images, out / "anim-system.gif", dict(base, page="system"), 0, 3000)
-    gif(fonts, images, out / "anim-searching-sma.gif", dict(base, bt="Connecting", page="search"), 0, 4000)
-    gif(fonts, images, out / "anim-night.gif", dict(base, bt="Night mode", page="night"), 0, 5200)
+    gif(fonts, images, out / "anim-system.gif", dict(base, page="system"), 0, 8800)
+    # Finding SMA: pings for 4.4 s, then the link comes up (found moment, 0.9 s), then live
+    st = dict(base, bt="Connecting", page="search", search_ms=4400)
+    fr = [render(fonts, images, t, st) for t in range(0, 4400, 80)]
+    st.update(bt="Connected", page="found")
+    for t in range(0, 900, 40):
+        d = Display(fonts, images); st["page"] = "found"; frame(d, t, st); fr.append(d)
+    fr += [render(fonts, images, t, dict(base, page="live")) for t in range(0, 1200, 80)]
+    im = [d.png(4).convert("P") for d in fr]
+    du = [80] * 55 + [40] * 23 + [80] * 15
+    im[0].save(out / "anim-searching-sma.gif", save_all=True, append_images=im[1:], duration=du[:len(im)], loop=0, optimize=True)
+    # Night: the moon rises, the sky fills, a shooting star, z's and a sheep hopping the fence
+    gif(fonts, images, out / "anim-night.gif", dict(base, bt="Night mode", page="night", seed=141), 0, 11200)
     # Good morning: rise, greeting, boot bar, then the first watts (10 s)
     gif(fonts, images, out / "anim-good-morning.gif", dict(base, P=0.18, E=0.1, page="morning"), 0, 10000)
     # Full rotation: live -> history -> system -> live, slides included. Pages shortened

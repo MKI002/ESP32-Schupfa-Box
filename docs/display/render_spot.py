@@ -10,7 +10,7 @@ from pathlib import Path
 from render_display import parse_main
 from render_boot import ClipDisplay
 
-GOOD_W, OK_W, GOOD_B, OK_B = -67, -75, 60, 40       # substitutions spot_* in the YAML
+GOOD_W, GOOD_B = -67, 60       # substitutions spot_wifi_good / spot_bt_good in the YAML
 nan = math.isnan
 ease = lambda f: (lambda f: f * f * (3 - 2 * f))(max(0.0, min(1.0, f)))
 rnd = lambda v: math.floor(v + 0.5)
@@ -19,10 +19,9 @@ rnd = lambda v: math.floor(v + 0.5)
 class Finder:
     """Port of the statics and the drawing of the spot finder page."""
     def __init__(self):
-        self.ts, self.tb, self.tc = -1000, 0, 0
+        self.ts, self.tb = -1000, 0
         self.sw = self.sb = self.gw = self.gb = self.pw = self.pb = math.nan
-        self.hw, self.hb = [], []
-        self.msg0 = self.msg1 = ""
+        self.ok = [False, False]; self.pop = [0, 0]
 
     def frame(self, d, t, rssi, bt, bts, L):
         if t - self.ts >= 1000:
@@ -32,74 +31,48 @@ class Finder:
             self.sb = bt(t)
             if not nan(self.sw): self.pw = self.sw if nan(self.pw) else max(self.pw, self.sw)
             if not nan(self.sb): self.pb = self.sb if nan(self.pb) else max(self.pb, self.sb)
-            self.hw = (self.hw + [self.sw])[-30:]; self.hb = (self.hb + [self.sb])[-30:]
         k = 1 - math.exp(-(t - self.tb) / 350.0); self.tb = t
         sw, sb = self.sw, self.sb
         self.gw = math.nan if nan(sw) else sw if nan(self.gw) else self.gw + (sw - self.gw) * k
         self.gb = math.nan if nan(sb) else sb if nan(self.gb) else self.gb + (sb - self.gb) * k
-        qw = -1 if nan(sw) else 2 if sw >= GOOD_W else 1 if sw >= OK_W else 0
-        qb = -1 if nan(sb) else 2 if sb >= GOOD_B else 1 if sb >= OK_B else 0
 
-        def row(y, wf, val, shown, peak, h, lo, hi, goodv, q, unit, none):
+        def row(n, y, label, val, shown, peak, lo, hi, goodv, hyst, unit, none):
             fr = lambda x: max(0.0, min(1.0, (x - lo) / (hi - lo)))
-            if wf:
-                cx, cy = 7, y + 14
-                d.fcircle(cx, cy - 1, 1)
-                for a in range(3):
-                    rr = 3.5 + a * 3.0; lit = q >= 0 and a < q + 1
-                    for dd in range(-48, 49, 6 if lit else 16):
-                        an = (dd - 90) * 0.0174533
-                        d.pixel(cx + rnd(math.cos(an) * rr), cy - 1 + rnd(math.sin(an) * rr))
-            else:
-                d.image(0, y + 2, "i_bt")
+            d.text(3, y, "f_mid", label, "bl")
+            by = y + 3
             if nan(val):
-                d.text(16, y + 5, "f_small", none)
-                for x in range(16, 128, 3): d.pixel(x, y + 23)
+                self.ok[n] = False
+                for x in range(3, 125, 2): d.pixel(x, by); d.pixel(x, by + 10)
+                for yy in range(by + 2, by + 10, 2): d.pixel(3, yy); d.pixel(124, yy)
+                w1 = d.width("f_small", none)
+                d.frect(64 - (w1 + 0) // 2 - 2, by, w1 + 4, 11, 0)
+                d.text(64, by + 9, "f_small", none, "bc")
                 return
-            b = "%.0f" % val
-            wn = d.width("f_big", b)
-            d.text(16, y + 18, "f_big", b, "bl")
-            d.text(18 + wn, y + 18, "f_small", unit, "bl")
-            px = py = -1
-            for i, hv in enumerate(h):
-                if nan(hv): px = -1; continue
-                x, yy = 80 + i, y + 14 - int(fr(hv) * 11 + 0.5)
-                if px >= 0: d.line(px, py, x, yy)
-                else: d.pixel(x, yy)
-                px, py = x, yy
-            mx, my = 122, y + 8
-            if q == 2:
-                d.fcircle(mx, my, 5)
-                d.line(mx - 3, my, mx - 1, my + 2, 0); d.line(mx - 1, my + 2, mx + 3, my - 2, 0)
-            else:
-                d.circle(mx, my, 5)
-                if q == 1: d.hline(mx - 2, my, 5)
-                else: d.line(mx - 2, my - 2, mx + 2, my + 2); d.line(mx + 2, my - 2, mx - 2, my + 2)
-            bw = int(110 * fr(shown) + 0.5)
-            d.rect(16, y + 20, 112, 5)
-            if bw: d.frect(17, y + 21, bw, 3)
-            gx = 17 + int(110 * fr(goodv))
-            d.vline(gx, y + 19, 7, 0 if gx < 17 + bw else 1); d.pixel(gx, y + 18)
+            wu = d.width("f_small", unit)
+            d.text(124, y, "f_small", unit, "br")
+            d.text(122 - wu, y, "f_mid", "%.0f" % val, "br")
+            if not self.ok[n] and shown >= goodv + hyst: self.ok[n] = True; self.pop[n] = t
+            elif self.ok[n] and shown < goodv - hyst: self.ok[n] = False
+            bw = int(118 * fr(shown) + 0.5); fx = 5 + bw
+            gx = 5 + int(117 * fr(goodv) + 0.5)
+            d.rect(3, by, 122, 11)
+            if bw: d.frect(5, by + 2, bw, 7)
+            for yy in range(by + 3, by + 8, 2):
+                for x in range(max(fx + 1, gx + 2), 122):
+                    if x % 4 == (2 if (yy - by) % 4 == 1 else 0): d.pixel(x, yy)
             if not nan(peak):
-                x = 17 + min(109, int(110 * fr(peak)))
-                d.vline(x, y + 21, 3, 0 if x < 17 + bw else 1)
-                for xx in (x - 1, x, x + 1): d.pixel(xx, y + 26)
+                px = 5 + min(117, int(117 * fr(peak) + 0.5))
+                if px > fx + 1 and abs(px - gx) > 1:
+                    for yy in range(by + 2, by + 9, 2): d.pixel(px, yy)
+            for yy in range(by + 1, by + 10):
+                d.pixel(gx, yy, 0 if gx < fx and by + 2 <= yy <= by + 8 else 1)
+            s = 4 if self.pop[n] and t - self.pop[n] < 300 else 3
+            for i in range(s):
+                d.hline(gx - i, by - 1 - i, 2 * i + 1); d.hline(gx - i, by + 11 + i, 2 * i + 1)
 
-        row(0, True, sw, self.gw, self.pw, self.hw, -90, -40, GOOD_W, qw, "dBm", L("no Wi-Fi", "kein WLAN"))
-        row(26, False, sb, self.gb, self.pb, self.hb, 0, 100, GOOD_B, qb, "%",
+        row(0, 15, L("WiFi", "WLAN"), sw, self.gw, self.pw, -90, -40, GOOD_W, 1.5, "dBm", L("no WiFi", "kein WLAN"))
+        row(1, 45, "Bluetooth", sb, self.gb, self.pb, 0, 100, GOOD_B, 3.0, "%",
             L("asleep (night)", "schläft (Nacht)") if bts == "Night mode" else L("waiting for SMA", "warte auf SMA"))
-        m = (L("No Wi-Fi", "Kein WLAN") if qw < 0 else L("Good spot", "Guter Platz") if qw == 2 and qb == 2
-             else (L("Closer to the Wi-Fi", "Näher ans WLAN") if qw == 0 else L("Wi-Fi fine, BT asleep", "WLAN passt, BT schläft")) if qb < 0
-             else L("Bad spot", "Schlechter Platz") if qw == 0 and qb == 0
-             else L("Closer to the Wi-Fi", "Näher ans WLAN") if qw == 0
-             else L("Closer to the inverter", "Näher an den WR") if qb == 0
-             else L("Usable spot", "Brauchbarer Platz"))
-        if m != self.msg1: self.msg0, self.msg1, self.tc = self.msg1, m, t
-        e = ease((t - self.tc) / 350.0)
-        d.clip(0, 53, 128, 11)
-        d.text(64, 63 - int(11 * e), "f_small", self.msg0, "bc")
-        d.text(64, 74 - int(11 * e), "f_small", self.msg1, "bc")
-        d.unclip()
 
 
 def walk_rssi(t):

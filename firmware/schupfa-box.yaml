@@ -29,12 +29,10 @@ substitutions:
   # Same for the "Display demo" switch (the morning greeting and the fireworks
   # still play to their end, 8 s and 7.5 s)
   demo_page_seconds: "5"
-  # Spot finder page: limits for "good" and "ok" (Wi-Fi in dBm, Bluetooth in % as
-  # the inverter reports it); below "ok" counts as weak
+  # Spot finder page: the goal line on each bar, "good from here" (Wi-Fi in dBm,
+  # Bluetooth in % as the inverter reports it)
   spot_wifi_good: "-67"
-  spot_wifi_ok: "-75"
   spot_bt_good: "60"
-  spot_bt_ok: "40"
   # Records page: starting values (0 = unknown, the first day fills them). Days as yyyymmdd.
   # Only used the very first time; after that the box keeps its own records in flash.
   record_peak_kw: "0"
@@ -139,6 +137,10 @@ image:
   - file: images/home-assistant.svg
     id: i_ha
     resize: 30x30
+    type: binary
+  - file: images/home-assistant.svg
+    id: i_ha16
+    resize: 16x16
     type: binary
   - file: mdi:bluetooth
     id: i_bt
@@ -812,21 +814,102 @@ display:
         it.print(ox + 126, 61, id(f_small), TextAlign::BASELINE_RIGHT, b);
       };
 
-      // Connecting: Bluetooth icon with radio waves
-      auto search = [&](int ox) {
-        int cx = ox + 16, cy = 30;
-        for (int k = 0; k < 2; k++) {
-          int r = (int) (((t / 35) + k * 14) % 28);
-          if (r > 7) it.circle(cx, cy, r);
-        }
-        it.image(cx - 6, cy - 6, id(i_bt));
-        it.print(ox + 40, 4, id(f_mid), L("Finding SMA", "Suche SMA"));
-        it.printf(ox + 40, 24, id(f_small), "%.14s", bts.empty() ? L("Starting", "Start") : bts.c_str());
-        int dots = (t / 400) % 4;
-        for (int i = 0; i < dots; i++) it.filled_circle(ox + 42 + i * 6, 44, 1);
+      auto ease = [](float f) { f = std::max(0.0f, std::min(1.0f, f)); return f * f * (3 - 2 * f); };
+      // Small deterministic random numbers in 0..1 for the animations (same hash in docs/display)
+      auto rnd = [](uint32_t s, uint32_t i) {
+        uint32_t x = s * 0x9E3779B9u + i;
+        x ^= x >> 16; x *= 0x7FEB352Du; x ^= x >> 15; x *= 0x846CA68Bu; x ^= x >> 16;
+        return (x & 0xFFFF) / 65535.0f;
       };
 
-      auto ease = [](float f) { f = std::max(0.0f, std::min(1.0f, f)); return f * f * (3 - 2 * f); };
+      // Finding SMA: the rune sends out pings (a heartbeat on the rune, rings that ease out
+      // and fade into dots, sparks where a ring dies) in a slightly random rhythm, a small
+      // satellite circles it, the status slides in, three dots hop. fa >= 0: the link just
+      // came up, the rings fall into the rune and a check pops (0.9 s).
+      static uint32_t srch_seen = 0;
+      auto search = [&](int ox, int32_t fa) {
+        static uint32_t s0 = 0, sl = 0, ss = 1;
+        if (t - sl > 1000) { s0 = t; ss = random_uint32() | 1; }
+        sl = t;
+        if (fa < 0) srch_seen = t;
+        uint32_t a = t - s0;
+        if (a > 600000) { s0 = t; a = 0; }
+        const int cx = ox + 19, cy = 31;
+        bool beat = false;
+        if (fa < 0) {
+          uint32_t s = 300;
+          for (uint32_t j = 0; j < 2000 && s <= a; j++) {
+            for (int dbl = 0; dbl < 2; dbl++) {
+              if (dbl && rnd(ss, 3000 + j) > 0.2f) break;   // now and then a double ping
+              const int32_t pa = (int32_t) a - (int32_t) (s + dbl * 230);
+              if (pa < 0 || pa > 1400) continue;
+              if (pa < 120) beat = true;
+              if (pa <= 1000) {
+                const float u = pa / 1000.0f, e = 1 - (1 - u) * (1 - u) * (1 - u);
+                const float r = 8 + 9 * e;
+                if (u < 0.45f) it.circle(cx, cy, (int) r);
+                else {
+                  const int stp = u < 0.75f ? 2 : 4, n = (int) (6.2832f * r);
+                  for (int i = 0; i < n; i += stp)
+                    it.draw_pixel_at(cx + (int) lroundf(cosf(i / r) * r), cy + (int) lroundf(sinf(i / r) * r));
+                }
+              } else {
+                for (int q = 0; q < 3; q++) {   // sparks where the ring died
+                  const int32_t sa = pa - 1000 - q * 60;
+                  if (sa < 0 || sa > 220) continue;
+                  const float an = rnd(ss, 4000 + j * 8 + dbl * 4 + q) * 6.2832f;
+                  const int x = cx + (int) lroundf(cosf(an) * 17), y = cy + (int) lroundf(sinf(an) * 17);
+                  it.draw_pixel_at(x, y);
+                  if (sa < 90) { it.draw_pixel_at(x - 1, y); it.draw_pixel_at(x + 1, y); it.draw_pixel_at(x, y - 1); it.draw_pixel_at(x, y + 1); }
+                }
+              }
+            }
+            s += 900 + (uint32_t) (rnd(ss, 3500 + j) * 500);
+          }
+          // satellite with a short tail
+          const float sa = a * 6.2832f / 2400.0f;
+          for (int q = 0; q < 4; q++) {
+            const float an = sa - q * 0.16f;
+            const int x = cx + (int) lroundf(cosf(an) * 12), y = cy + (int) lroundf(sinf(an) * 12);
+            if (q == 0) { it.draw_pixel_at(x, y); it.draw_pixel_at(x + 1, y); it.draw_pixel_at(x, y + 1); it.draw_pixel_at(x + 1, y + 1); }
+            else if (q != 2) it.draw_pixel_at(x, y);
+          }
+          if (beat) { it.filled_circle(cx, cy, 9); it.image(cx - 6, cy - 6, id(i_bt), COLOR_OFF, COLOR_ON); }
+          else it.image(cx - 6, cy - 6, id(i_bt));
+        } else {
+          const float u = fa / 900.0f;
+          if (u < 0.45f) for (int q = 0; q < 3; q++) {
+            const int r = (int) ((17 - q * 4) * (1 - ease(u / 0.45f)));
+            if (r > 9) it.circle(cx, cy, r);
+          }
+          const float pop = std::max(0.0f, std::min(1.0f, (u - 0.4f) / 0.25f));
+          if (pop <= 0) it.image(cx - 6, cy - 6, id(i_bt));
+          else {
+            it.filled_circle(cx, cy, (int) lroundf(9 * ease(pop) + 3 * sinf(pop * 3.1416f)));
+            if (pop > 0.6f) for (int w = 0; w < 2; w++) {
+              it.line(cx - 4, cy + w - 1, cx - 1, cy + w + 2, COLOR_OFF);
+              it.line(cx - 1, cy + w + 2, cx + 4, cy + w - 3, COLOR_OFF);
+            }
+          }
+        }
+        it.print(ox + 40, 4, id(f_mid), L("Finding SMA", "Suche SMA"));
+        // status: the new one slides in from below, the old one out at the top
+        static std::string st0, st1;
+        static uint32_t stc = 0;
+        const std::string cur = bts.empty() ? std::string(L("Starting", "Start")) : bts.substr(0, 14);
+        if (cur != st1) { st0 = st1; st1 = cur; stc = t; }
+        const float se = ease((t - stc) / 350.0f);
+        it.start_clipping(display::Rect(ox + 40, 22, 88, 14));
+        it.print(ox + 40, 24 - (int) (14 * se), id(f_small), st0.c_str());
+        it.print(ox + 40, 38 - (int) (14 * se), id(f_small), st1.c_str());
+        it.end_clipping();
+        if (fa < 0) for (int i = 0; i < 3; i++) {   // typing dots
+          const float ph = fmodf((a + 3000 - i * 160) / 1100.0f, 1.0f);
+          const int hop = ph < 0.35f ? (int) lroundf(4 * sinf(ph / 0.35f * 3.1416f)) : 0;
+          it.filled_circle(ox + 43 + i * 7, 47 - hop, 1);
+        }
+      };
+
 
       // Good morning (5 min, first watts of the day): the sun rises over the
       // horizon and grows its rays, the greeting appears, a boot bar fills;
@@ -864,20 +947,114 @@ display:
       };
 
       // Night: moon, twinkling stars, floating z; with greeting = "good night"
+      // Night: the crescent rises, a fresh random sky each time the page comes on (stars of
+      // three kinds twinkling out of step), shooting stars low over the ground, z's drifting
+      // up in a soft S and now and then a small cameo (a satellite or a sheep hopping a fence).
       auto moon = [&](int ox, bool greet) {
-        it.filled_circle(ox + 18, 30, 12);
-        it.filled_circle(ox + 24, 25, 11, COLOR_OFF);
-        static const uint8_t S[10][2] = {{4,4},{36,10},{12,54},{40,44},{60,58},{122,4},{104,52},{30,60},{122,44},{76,50}};
-        for (int i = 0; i < 10; i++) {
-          int ph = (int) (((t / 200) + i * 7) % 13);
-          int x = ox + S[i][0], y = S[i][1];
-          if (ph < 9) it.draw_pixel_at(x, y);
-          if (ph == 0) { it.draw_pixel_at(x - 1, y); it.draw_pixel_at(x + 1, y); it.draw_pixel_at(x, y - 1); it.draw_pixel_at(x, y + 1); }
+        static uint32_t n0 = 0, nl = 0, ns = 1;
+        if (t - nl > 1000) { n0 = t; ns = random_uint32() | 1; }
+        nl = t;
+        const uint32_t a = t - n0;
+        const int mx = ox + 18;
+        const int my = 30 + (sinf(a * 0.0010472f) > 0 ? 1 : 0) + (int) (40 * (1 - ease(a / 1200.0f)));
+        // the cameo of the moment: 6..12 s after the page came on, then every 20..30 s
+        uint32_t c = 6000 + (uint32_t) (rnd(ns, 3000) * 6000), ci = 0;
+        while (c + 7000 <= a && ci < 500) { ci++; c += 20000 + (uint32_t) (rnd(ns, 3000 + ci) * 10000); }
+        const int ck = (int) (rnd(ns, 3500 + ci) * 1.99f);   // 0 satellite, 1 sheep
+        const int32_t ca = (int32_t) (a - c);
+        const bool sheep = ck == 1 && ca >= 0 && ca < 5000;
+        // stars: 12..16 at random places, never on the moon, the z lane or the text
+        int sx[16], sy[16], k = 0;
+        const int want = 12 + (int) (rnd(ns, 0) * 4.99f);
+        for (uint32_t i = 1; k < want && i < 300; i++) {
+          const int x = 4 + (int) (rnd(ns, 2 * i) * 120), y = 4 + (int) (rnd(ns, 2 * i + 1) * 56);
+          bool bad = (x < 38 && y > 12 && y < 48) || (x > 22 && x < 48 && y < 27) || (x > 43 && y > 3 && y < 47);
+          for (int j = 0; j < k && !bad; j++) bad = abs(sx[j] - x) + abs(sy[j] - y) < 10;
+          if (!bad) { sx[k] = x; sy[k] = y; k++; }
         }
-        it.print(ox + 30, 22 - (int) ((t / 150) % 20), id(f_small), "z");
+        for (int i = 0; i < k; i++) {
+          const int32_t pa = (int32_t) a - 300 - i * 70;   // they pop in one after another
+          if (pa < 0) continue;
+          const int kind = (int) (rnd(ns, 500 + i) * 2.99f);
+          const float per = 1500 + rnd(ns, 600 + i) * 3500, ph = rnd(ns, 700 + i) * 6.2832f;
+          const float v = pa < 220 ? 1.0f : 0.5f + 0.5f * sinf(a * 6.2832f / per + ph);
+          const int x = ox + sx[i], y = sy[i];
+          if (kind == 0) { if (v > 0.3f) it.draw_pixel_at(x, y); continue; }
+          if (v > 0.12f) it.draw_pixel_at(x, y);
+          const int r = kind == 1 ? (v > 0.75f ? 1 : 0) : (int) (v * 3.99f);
+          for (int j = 1; j <= r; j++) {
+            it.draw_pixel_at(x - j, y); it.draw_pixel_at(x + j, y); it.draw_pixel_at(x, y - j); it.draw_pixel_at(x, y + j);
+          }
+        }
+        // shooting star every 4..12 s, low over the ground (never through the moon or the text)
+        {
+          uint32_t s = 2500 + (uint32_t) (rnd(ns, 900) * 4000), j = 0;
+          while (s + 700 <= a && j < 2000) { j++; s += 4000 + (uint32_t) (rnd(ns, 900 + j) * 8000); }
+          if (a >= s && a < s + 700 && !sheep) {
+            const float u = (a - s) / 600.0f, uc = std::min(1.0f, u);
+            const bool lf = rnd(ns, 1200 + j) < 0.5f;
+            const float x0 = lf ? 92 + rnd(ns, 1300 + j) * 30 : 6 + rnd(ns, 1300 + j) * 30;
+            const float y0 = 47 + rnd(ns, 1400 + j) * 3;
+            const float len = 30 + rnd(ns, 1500 + j) * 15, an = (5 + rnd(ns, 1600 + j) * 9) * 0.017453f;
+            const float dx = (lf ? -1 : 1) * cosf(an), dy = sinf(an);
+            const float hd = len * (1 - (1 - uc) * (1 - uc));
+            const float tl = std::min(hd, 14.0f) * (u < 0.75f ? 1.0f : std::max(0.0f, (1.1667f - u) * 2.4f));
+            for (int d = 0; d <= (int) tl; d++) {
+              if (d >= 5 && (d < 9 ? d % 2 : d % 3)) continue;   // the tail thins out
+              if (d == 0 && u >= 1) continue;
+              it.draw_pixel_at(ox + (int) (x0 + dx * (hd - d)), (int) (y0 + dy * (hd - d)));
+            }
+          }
+        }
+        it.filled_circle(mx, my, 12);
+        it.filled_circle(mx + 6, my - 5, 11, COLOR_OFF);
+        // z's: every 1.2..2.5 s one drifts up, grows, then dissolves
+        {
+          uint32_t s = 900;
+          for (uint32_t j = 0; j < 400 && s <= a; j++) {
+            const int32_t za = (int32_t) (a - s);
+            if (za < 3000) {
+              const float u = za / 3000.0f;
+              const int zs = u < 0.3f ? 3 : u < 0.6f ? 4 : 5, dz = u < 0.8f ? 1 : u < 0.92f ? 2 : 3;
+              const int zx = mx + 11 + (int) lroundf(u * 7 + 2.5f * sinf(u * 6.2832f)), zy = my - 10 - (int) (u * 20);
+              for (int q = 0; q < zs; q++) {
+                const int P[3][2] = {{zx + q, zy}, {zx + zs - 1 - q, zy + q}, {zx + q, zy + zs - 1}};
+                for (auto &p : P) if ((p[0] + p[1] + (int) j) % dz == 0) it.draw_pixel_at(p[0], p[1]);
+              }
+            }
+            s += 1200 + (uint32_t) (rnd(ns, 2000 + j) * 1300);
+          }
+        }
+        // cameos
+        if (ck == 0 && ca >= 0 && ca < 7000) {   // a satellite crosses the top slowly
+          const bool lr = rnd(ns, 3600 + ci) < 0.5f;
+          const int x = (int) (ca * 132 / 7000) - 2;
+          if ((ca / 250) % 4) it.draw_pixel_at(ox + (lr ? x : 127 - x), 1 + (int) (rnd(ns, 3700 + ci) * 2));   // blinks
+        } else if (sheep) {   // a sheep hops over a little fence along the bottom
+          static const char *SH[2][7] = {
+              {"..#.#.#..##.", ".#######.###", "#########.##", "#########...", ".#######....", "..#....#....", "..#....#...."},
+              {"..#.#.#..##.", ".#######.###", "#########.##", "#########...", ".#######....", ".#......#...", "............"}};
+          const int fx = ox + 64;
+          it.filled_rectangle(fx - 3, 55, 9, 9, COLOR_OFF);
+          it.vertical_line(fx - 2, 56, 7); it.vertical_line(fx + 3, 56, 7);
+          it.horizontal_line(fx - 2, 58, 6); it.horizontal_line(fx - 2, 60, 6);
+          const int sx0 = ox - 14 + ca * 160 / 5000;
+          const bool up = sx0 > fx - 17 && sx0 < fx + 6;
+          const int hop = up ? (int) lroundf(10 * sinf((sx0 - fx + 17) * 3.1416f / 23)) : (ca / 180) % 2;
+          const int sy0 = 56 - hop;
+          it.filled_rectangle(sx0 - 1, sy0 - 1, 14, 9, COLOR_OFF);
+          for (int y = 0; y < 7; y++)
+            for (int x = 0; x < 12; x++) if (SH[up ? 1 : 0][y][x] == '#') it.draw_pixel_at(sx0 + x, sy0 + y);
+        }
+        // text wipes in
         char b[24];
-        if (greet) it.print(ox + 48, 8, id(f_mid), L("Good night", "Gute Nacht"));
-        fmtE(b, sizeof b, E); it.print(ox + 48, 30, id(f_small), b);
+        const int ww = (int) (80 * ease(((int32_t) a - 400) / 700.0f));
+        if (ww > 0) {
+          it.start_clipping(display::Rect(ox + 48, 0, ww, 64));
+          if (greet) it.print(ox + 48, 8, id(f_mid), L("Good night", "Gute Nacht"));
+          fmtE(b, sizeof b, E); it.print(ox + 48, 30, id(f_small), b);
+          it.end_clipping();
+        }
       };
 
       // Chart: power of the last 6 h as dithered area with a line
@@ -902,32 +1079,82 @@ display:
         if ((t / 400) % 2) it.filled_circle(x0 + n - 1, py, 2);
       };
 
-      // System: Home Assistant, Wi-Fi, Bluetooth
+      // System: the Home Assistant link as a heartbeat next to a small logo, Wi-Fi and
+      // Bluetooth as two bars that line up, and a footer that flips between the IP
+      // address and the uptime every 4 s.
       auto sys = [&](int ox) {
-        it.image(ox, 0, id(i_ha));
-        bool ha = api::global_api_server != nullptr && api::global_api_server->is_connected();
-        it.print(ox + 34, 0, id(f_small), "Home Assistant");
-        it.print(ox + 34, 12, id(f_small), ha ? L("connected", "verbunden") : L("disconnected", "getrennt"));
-        it.print(ox + 34, 23, id(f_small), id(ip).state.c_str());
-        float r = id(rssi).state;
-        int bars = isnan(r) ? 0 : r > -55 ? 4 : r > -65 ? 3 : r > -75 ? 2 : 1;
-        for (int i = 0; i < 4; i++) {
-          int bh = 3 + i * 3, bx = ox + i * 4, by = 47 - bh;
-          if (i < bars) it.filled_rectangle(bx, by, 3, bh); else it.rectangle(bx, by, 3, bh);
-        }
-        if (isnan(r)) it.print(ox + 20, 36, id(f_small), L("WiFi", "WLAN"));
-        else it.printf(ox + 20, 36, id(f_small), "%s %.0f dBm", L("WiFi", "WLAN"), r);
-        // Bluetooth row built like the Wi-Fi row: four bars on the left, then "BT 71 %"
-        // (signal as the inverter reports it) or the link state while there is no value
+        static uint32_t y0 = 0, yl = 0, ys = 1, kick = 0;
+        static float lq = NAN;
+        if (t - yl > 1000) { y0 = t; ys = random_uint32() | 1; }
+        yl = t;
+        const uint32_t a = t - y0;
+        const bool ha = dm || (api::global_api_server != nullptr && api::global_api_server->is_connected());
+        float r = dm ? -61.0f : id(rssi).state;
         float q = dm ? 74.0f : (conn ? id(bt_sig).state : NAN);
-        int qb = isnan(q) ? 0 : q > 75 ? 4 : q > 50 ? 3 : q > 25 ? 2 : 1;
-        for (int i = 0; i < 4; i++) {
-          int bh = 3 + i * 3, bx = ox + i * 4, by = 62 - bh;
-          if (i < qb) it.filled_rectangle(bx, by, 3, bh); else it.rectangle(bx, by, 3, bh);
+        if (!isnan(q) && q != lq) { if (!isnan(lq)) kick = t; lq = q; }
+        if (ha || (a / 700) % 2 == 0) it.image(ox + 3, 3, id(i_ha16));
+        // heartbeat: one pass every 2.2 s with one spike (a stronger one after a new inverter value)
+        const int X0 = 23, X1 = 124, MY = 12;
+        if (!ha) { for (int x = X0; x <= X1; x += 3) it.draw_pixel_at(ox + x, MY); }
+        else {
+          const uint32_t PASS = 2200, k = a / PASS;
+          const int hx = X0 + (int) ((a % PASS) * (X1 - X0 + 1) / PASS);
+          auto yat = [&](uint32_t pk, int x) {
+            const int sp = X0 + 30 + (int) (rnd(ys, 100 + pk) * 50);
+            const int32_t dk = (int32_t) (y0 + pk * PASS - kick);
+            const float h = (5 + rnd(ys, 200 + pk) * 2) * (kick && dk >= 0 && dk < (int32_t) PASS ? 1.25f : 1.0f);
+            const int d = x - sp;
+            // a small bump, then the spike: dip, steep up, steep down below the line, back
+            return d >= -7 && d <= -5 ? MY - 1 : d == 0 ? MY + 1 : d == 1 ? MY - (int) lroundf(h * 0.5f) : d == 2 ? MY - (int) lroundf(h)
+                 : d == 3 ? MY + (int) lroundf(h * 0.25f) : d == 4 ? MY + (int) lroundf(h * 0.5f) : MY;
+          };
+          int px = -1, py = 0;
+          for (int x = X0; x <= X1; x++) {
+            if (x > hx && x <= hx + 4) { px = -1; continue; }   // wiped ahead of the head
+            if (x > hx && k == 0) break;
+            const int y = yat(x <= hx ? k : k - 1, x);
+            if (px >= 0) it.line(ox + px, py, ox + x, y); else it.draw_pixel_at(ox + x, y);
+            px = x; py = y;
+          }
+          it.filled_circle(ox + hx, yat(k, hx), 1);
         }
-        if (isnan(q)) it.printf(ox + 20, 51, id(f_small), "BT %.12s", bts.empty() ? "-" : bts.c_str());
-        else it.printf(ox + 20, 51, id(f_small), "BT %.0f %%", q);
-        if (conn && (t / 500) % 2) it.filled_circle(ox + 124, 57, 2);
+        // Wi-Fi and Bluetooth: label, a bar that fills in, the value counting up
+        const float e = 1 - powf(1 - std::max(0.0f, std::min(1.0f, ((int32_t) a - 150) / 900.0f)), 3);
+        int xx, yy, w1, w2, wn, wu, hh;
+        it.get_text_bounds(0, 0, L("WiFi", "WLAN"), id(f_mid), TextAlign::TOP_LEFT, &xx, &yy, &w1, &hh);
+        it.get_text_bounds(0, 0, "BT", id(f_mid), TextAlign::TOP_LEFT, &xx, &yy, &w2, &hh);
+        it.get_text_bounds(0, 0, "-88", id(f_mid), TextAlign::TOP_LEFT, &xx, &yy, &wn, &hh);
+        it.get_text_bounds(0, 0, "dBm", id(f_small), TextAlign::TOP_LEFT, &xx, &yy, &wu, &hh);
+        const int bx0 = 3 + std::max(w1, w2) + 6, bx1 = 124 - wn - 2 - wu - 6;
+        auto row = [&](int by, const char *lab, float val, float lo, float hi, const char *unit, const char *none) {
+          it.print(ox + 3, by, id(f_mid), TextAlign::BASELINE_LEFT, lab);
+          if (isnan(val)) { it.print(ox + bx0, by, id(f_small), TextAlign::BASELINE_LEFT, none); return; }
+          const float fr = std::max(0.0f, std::min(1.0f, (val - lo) / (hi - lo)));
+          const int bw = bx1 - bx0 + 1, fw_ = (int) lroundf((bw - 4) * fr * e);
+          it.rectangle(ox + bx0, by - 8, bw, 7);
+          if (fw_ > 0) it.filled_rectangle(ox + bx0 + 2, by - 6, fw_, 3);
+          char b[8]; snprintf(b, sizeof b, "%.0f", lo + (val - lo) * e);
+          int x2, y2, uw, h2;
+          it.get_text_bounds(0, 0, unit, id(f_small), TextAlign::TOP_LEFT, &x2, &y2, &uw, &h2);
+          it.print(ox + 124, by, id(f_small), TextAlign::BASELINE_RIGHT, unit);
+          it.print(ox + 122 - uw, by, id(f_mid), TextAlign::BASELINE_RIGHT, b);
+        };
+        row(33, L("WiFi", "WLAN"), r, -90, -40, "dBm", L("searching", "suche"));
+        const std::string bs = bts.empty() ? std::string("--") : bts.substr(0, 14);
+        row(48, "BT", q, 0, 100, "%", bs.c_str());
+        // footer: IP address and uptime take turns
+        char ft[2][28];
+        snprintf(ft[0], sizeof ft[0], "%s", dm ? "192.168.1.50" : id(ip).state.c_str());
+        const unsigned up = dm ? 274200u : (unsigned) (esp_timer_get_time() / 1000000);
+        if (up >= 86400) snprintf(ft[1], sizeof ft[1], "%s %u %s %u h", L("up", "seit"), up / 86400, L("d", "T"), up / 3600 % 24);
+        else if (up >= 3600) snprintf(ft[1], sizeof ft[1], "%s %u h %u min", L("up", "seit"), up / 3600, up / 60 % 60);
+        else snprintf(ft[1], sizeof ft[1], "%s %u min", L("up", "seit"), up / 60);
+        const uint32_t sl_ = a / 4000;
+        const float fe = sl_ == 0 ? 1.0f : ease((a % 4000) / 300.0f);
+        it.start_clipping(display::Rect(ox, 50, 128, 13));
+        it.print(ox + 64, 60 - (int) (12 * fe), id(f_small), TextAlign::BASELINE_CENTER, ft[(sl_ + 1) % 2]);
+        it.print(ox + 64, 72 - (int) (12 * fe), id(f_small), TextAlign::BASELINE_CENTER, ft[sl_ % 2]);
+        it.end_clipping();
       };
 
       // Date of a record (yyyymmdd) for the display
@@ -939,53 +1166,67 @@ display:
         else { if (year) snprintf(b, n, "%d %s %d", dd, MON[(m + 11) % 12], y); else snprintf(b, n, "%d %s", dd, MON[(m + 11) % 12]); }
       };
 
-      // Records: the best day ever with its energy, the highest peak power, today as a
-      // bar against the best day (with a tick at the best day of this month).
-      // a = ms the page has been on screen: the bar fills up, then a glint runs over it.
+      // Records: today as a ring against the best day ever (it sweeps in, a glint runs along
+      // it every 4 s, it pulses once full), the best day with its date and the peak power.
+      // a = ms the page has been on screen.
       auto rec = [&](int ox, uint32_t a) {
         schupfa::RecordValues v = schupfa::records().v;
         float today = E;
         if (dm) { v.peak_kw = 9.11f; v.peak_day = 20140623; v.day_kwh = 89.9f; v.day_day = 20140622;
                   v.month_kwh = 41.3f; v.month_day = 20260607; today = 36.2f; }
-        char b[24], c[24];
-        // trophy
-        it.filled_rectangle(ox + 2, 0, 7, 4);
-        it.horizontal_line(ox + 3, 4, 5); it.horizontal_line(ox + 4, 5, 3);
-        it.vertical_line(ox + 5, 6, 2); it.horizontal_line(ox + 3, 8, 5);
-        it.vertical_line(ox, 0, 3); it.draw_pixel_at(ox + 1, 3);
-        it.vertical_line(ox + 10, 0, 3); it.draw_pixel_at(ox + 9, 3);
-        it.print(ox + 14, 0, id(f_small), L("Best day", "Bester Tag"));
-        fdate(b, sizeof b, v.day_day, true);
-        it.print(ox + 127, 0, id(f_small), TextAlign::TOP_RIGHT, b);
-        if (v.day_kwh > 0) { snprintf(b, sizeof b, "%.1f kWh", v.day_kwh); dec(b); } else snprintf(b, sizeof b, "-- kWh");
-        it.print(ox, 12, id(f_mid), b);
-        if (v.peak_kw > 0) { snprintf(c, sizeof c, "%.2f kW", v.peak_kw); dec(c); } else snprintf(c, sizeof c, "-- kW");
-        it.print(ox + 127, 11, id(f_small), TextAlign::TOP_RIGHT, L("peak", "Spitze"));
-        it.print(ox + 127, 20, id(f_small), TextAlign::TOP_RIGHT, c);
-        // today against the best day
+        char b[24];
+        const int cx = ox + 26, cy = 32;
         const float best = v.day_kwh > 0 ? v.day_kwh : NAN;
-        const float f = isnan(today) || isnan(best) ? 0 : std::min(1.0f, today / best);
-        const float g = ease(((int32_t) a - 250) / 1100.0f);
-        const int bw = (int) lroundf(124 * f * g);
-        it.rectangle(ox, 33, 128, 7);
-        if (bw) it.filled_rectangle(ox + 2, 35, bw, 3);
-        if (bw > 6) {  // glint every 4 s
-          const int gx = (int) ((a + 2600) % 4000) * (bw + 12) / 1400 - 6;
-          if (gx > 0 && gx < bw - 2) { it.vertical_line(ox + 2 + gx, 35, 3, COLOR_OFF); it.draw_pixel_at(ox + 3 + gx, 36, COLOR_OFF); }
+        const bool has = !isnan(today) && !isnan(best);
+        const float f = has ? std::max(0.0f, std::min(1.0f, today / best)) : 0;
+        const float u = std::max(0.0f, std::min(1.0f, ((int32_t) a - 150) / 1100.0f));
+        const float sw = f * (1 - (1 - u) * (1 - u) * (1 - u));
+        for (int d = 0; d < 360; d += 9) {   // track: a dot every 9 degrees
+          const float an = d * 0.0174533f;
+          it.draw_pixel_at(cx + (int) lroundf(sinf(an) * 21), cy - (int) lroundf(cosf(an) * 21));
         }
-        if (v.month_kwh > 0 && !isnan(best)) {
-          const int mx = ox + 2 + (int) lroundf(124 * std::min(1.0f, v.month_kwh / best));
-          it.vertical_line(mx, 31, 11, mx < ox + 2 + bw ? COLOR_OFF : COLOR_ON);
-          it.draw_pixel_at(mx, 31); it.draw_pixel_at(mx, 41);
+        if (sw > 0) {
+          const int ro = 23 + (f >= 1 && u >= 1 && a % 2000 < 260 ? 1 : 0);   // full: a soft pulse
+          const float end = sw * 6.28319f;
+          for (float an = 0; an <= end; an += 0.02f)
+            for (int rr = 19; rr <= ro; rr++) it.draw_pixel_at(cx + (int) lroundf(sinf(an) * rr), cy - (int) lroundf(cosf(an) * rr));
+          it.filled_circle(cx, cy - 21, 2);
+          it.filled_circle(cx + (int) lroundf(sinf(end) * 21), cy - (int) lroundf(cosf(end) * 21), 2);
+          if (u >= 1 && a >= 1250) {   // glint
+            const uint32_t gt = (a - 1250) % 4000;
+            if (gt < 700) {
+              const float ga = end * gt / 700.0f;
+              for (float an = ga - 0.07f; an <= ga + 0.07f; an += 0.02f)   // a thin dark streak along the middle
+                it.draw_pixel_at(cx + (int) lroundf(sinf(an) * 21), cy - (int) lroundf(cosf(an) * 21), COLOR_OFF);
+            }
+          }
         }
-        if (isnan(today)) snprintf(b, sizeof b, "%s -- kWh", L("today", "heute"));
-        else { snprintf(b, sizeof b, "%s %.1f kWh", L("today", "heute"), today); dec(b); }
-        it.print(ox, 43, id(f_small), b);
-        if (!isnan(today) && !isnan(best)) { snprintf(c, sizeof c, "%.0f %%", 100 * today / best); it.print(ox + 127, 43, id(f_small), TextAlign::TOP_RIGHT, c); }
-        it.vertical_line(ox + 1, 55, 7);  // same mark as on the bar
-        it.print(ox + 5, 53, id(f_small), L("this month", "im Monat"));
-        if (v.month_kwh > 0) { snprintf(b, sizeof b, "%.1f kWh", v.month_kwh); dec(b); } else snprintf(b, sizeof b, "--");
-        it.print(ox + 127, 53, id(f_small), TextAlign::TOP_RIGHT, b);
+        if (has) snprintf(b, sizeof b, "%.0f %%", 100 * sw); else snprintf(b, sizeof b, "--");
+        it.print(cx, cy + 1, id(f_mid), TextAlign::BASELINE_CENTER, b);
+        it.print(cx, cy + 12, id(f_small), TextAlign::BASELINE_CENTER, L("today", "heute"));
+        // trophy and "Best day"
+        static const char *TR[10] = {".#########.", "#.#######.#", "#.#######.#", ".#########.", "...#####...",
+                                     "....###....", ".....#.....", ".....#.....", "...#####...", "..#######.."};
+        for (int ty = 0; ty < 10; ty++)
+          for (int tx = 0; tx < 11; tx++) if (TR[ty][tx] == '#') it.draw_pixel_at(ox + 53 + tx, 3 + ty);
+        it.print(ox + 67, 2, id(f_small), L("Best day", "Bester Tag"));
+        // the record settles in with a tiny overshoot
+        const float ru = std::max(0.0f, std::min(1.0f, ((int32_t) a - 300) / 500.0f)), w_ = ru - 1;
+        const int dy = (int) lroundf(8 * (-2.70158f * w_ * w_ * w_ - 1.70158f * w_ * w_));
+        if (v.day_kwh > 0) { snprintf(b, sizeof b, "%.1f", v.day_kwh); dec(b); } else snprintf(b, sizeof b, "--");
+        auto *fv = v.day_kwh < 100 ? id(f_big) : id(f_mid);
+        int xx, yy, wn, hh;
+        it.get_text_bounds(0, 0, b, fv, TextAlign::TOP_LEFT, &xx, &yy, &wn, &hh);
+        it.start_clipping(display::Rect(ox + 53, 14, 72, 22));
+        it.print(ox + 53, 33 + dy, fv, TextAlign::BASELINE_LEFT, b);
+        it.print(ox + 55 + wn, 33 + dy, id(f_small), TextAlign::BASELINE_LEFT, "kWh");
+        it.end_clipping();
+        fdate(b, sizeof b, v.day_day, true);
+        it.print(ox + 53, 45, id(f_small), TextAlign::BASELINE_LEFT, b);
+        for (int x = 53; x <= 124; x += 2) it.draw_pixel_at(ox + x, 49);
+        it.print(ox + 53, 60, id(f_small), TextAlign::BASELINE_LEFT, L("Peak", "Spitze"));
+        if (v.peak_kw > 0) { snprintf(b, sizeof b, "%.2f kW", v.peak_kw); dec(b); } else snprintf(b, sizeof b, "-- kW");
+        it.print(ox + 124, 60, id(f_small), TextAlign::BASELINE_RIGHT, b);
       };
 
       // Fireworks for a new record (records.h Party: 1 peak, 2 best day, 3 best of the month):
@@ -1049,18 +1290,18 @@ display:
         it.end_clipping();
       };
 
-      // Spot finder (switch "Display spot finder"): Wi-Fi and Bluetooth big and live, to
+      // Spot finder (switch "Display spot finder"): Wi-Fi and Bluetooth as two big bars, to
       // find the best place for the box. Wi-Fi is read every second and smoothed; the
       // inverter reports its Bluetooth signal about every 10 s while this page is on.
-      // Each row: icon, value, 30 s trend, a small verdict mark, and a bar that glides
-      // to the value with a tick at "good" and a marker at the best value so far.
+      // Each block: label and value, then a bar that glides to the value. A goal line with
+      // two arrowheads marks "good from here" (they pop when the bar crosses it upwards),
+      // the zone still to reach is dotted, a dotted mark holds the best value so far.
       static bool was = false;
       if (id(spot_find).state) {
-        static uint32_t ts = 0, tb = 0, tc = 0;
-        static float sw = NAN, sb = NAN, gw = NAN, gb = NAN, pw = NAN, pb = NAN, hw[30], hb[30];
-        static uint8_t hn = 0;
-        static const char *msg0 = "", *msg1 = "";
-        if (!was) { was = true; sw = sb = gw = gb = pw = pb = NAN; hn = 0; ts = t - 1000; tb = t; msg0 = msg1 = ""; tc = t; }
+        static uint32_t ts = 0, tb = 0, popw = 0, popb = 0;
+        static float sw = NAN, sb = NAN, gw = NAN, gb = NAN, pw = NAN, pb = NAN;
+        static bool okw = false, okb = false;
+        if (!was) { was = true; sw = sb = gw = gb = pw = pb = NAN; ts = t - 1000; tb = t; okw = okb = false; popw = popb = 0; }
         const bool wok = wifi::global_wifi_component->is_connected();
         if (t - ts >= 1000) {
           ts += 1000;
@@ -1069,93 +1310,56 @@ display:
           sb = conn && !dm ? id(bt_sig).state : (dm ? 52.0f + 20.0f * sinf(t / 7000.0f) : NAN);
           if (!isnan(sw)) pw = isnan(pw) ? sw : std::max(pw, sw);
           if (!isnan(sb)) pb = isnan(pb) ? sb : std::max(pb, sb);
-          if (hn == 30) { memmove(hw, hw + 1, 29 * sizeof(float)); memmove(hb, hb + 1, 29 * sizeof(float)); hn = 29; }
-          hw[hn] = sw; hb[hn] = sb; hn++;
         }
         // bars glide to the value instead of jumping
         const float k = 1 - expf(-(float) (t - tb) / 350.0f); tb = t;
         gw = isnan(sw) ? NAN : isnan(gw) ? sw : gw + (sw - gw) * k;
         gb = isnan(sb) ? NAN : isnan(gb) ? sb : gb + (sb - gb) * k;
-        const int qw = isnan(sw) ? -1 : sw >= ${spot_wifi_good} ? 2 : sw >= ${spot_wifi_ok} ? 1 : 0;
-        const int qb = isnan(sb) ? -1 : sb >= ${spot_bt_good} ? 2 : sb >= ${spot_bt_ok} ? 1 : 0;
-        auto row = [&](int y, bool wf, float val, float shown, float peak, const float *h, float lo, float hi,
-                       float goodv, int q, const char *unit, const char *none) {
+        auto row = [&](int y, const char *label, float val, float shown, float peak, float lo, float hi,
+                       float goodv, float hyst, bool &ok, uint32_t &pop, const char *unit, const char *none) {
           auto fr = [&](float x) { return std::max(0.0f, std::min(1.0f, (x - lo) / (hi - lo))); };
-          // icon: Wi-Fi fan (lit arcs = quality) or the Bluetooth rune
-          if (wf) {
-            const int cx = 7, cy = y + 14;
-            it.filled_circle(cx, cy - 1, 1);
-            for (int a = 0; a < 3; a++) {
-              const float rr = 3.5f + a * 3.0f;
-              const bool lit = q >= 0 && (a < q + 1);
-              for (int d = -48; d <= 48; d += lit ? 6 : 16) {
-                const float an = (d - 90) * 0.0174533f;
-                it.draw_pixel_at(cx + (int) lroundf(cosf(an) * rr), cy - 1 + (int) lroundf(sinf(an) * rr));
-              }
-            }
-          } else {
-            it.image(0, y + 2, id(i_bt));
-          }
-          // value
-          char b[12];
+          it.print(3, y, id(f_mid), TextAlign::BASELINE_LEFT, label);
+          const int by = y + 3;   // bar: x 3..124, 11 px high
           if (isnan(val)) {
-            it.print(16, y + 5, id(f_small), none);
-            for (int x = 16; x < 128; x += 3) it.draw_pixel_at(x, y + 23);
+            ok = false;
+            for (int x = 3; x <= 124; x += 2) { it.draw_pixel_at(x, by); it.draw_pixel_at(x, by + 10); }
+            for (int yy = by + 2; yy < by + 10; yy += 2) { it.draw_pixel_at(3, yy); it.draw_pixel_at(124, yy); }
+            int x1, y1, w1, h1;   // the reason sits in a gap of the dotted outline
+            it.get_text_bounds(64, by + 9, none, id(f_small), TextAlign::BASELINE_CENTER, &x1, &y1, &w1, &h1);
+            it.filled_rectangle(x1 - 2, by, w1 + 4, 11, COLOR_OFF);
+            it.print(64, by + 9, id(f_small), TextAlign::BASELINE_CENTER, none);
             return;
           }
+          char b[12];
           snprintf(b, sizeof b, "%.0f", val);
-          int x1, y1, wn, hh;
-          it.get_text_bounds(0, 0, b, id(f_big), TextAlign::TOP_LEFT, &x1, &y1, &wn, &hh);
-          it.print(16, y + 18, id(f_big), TextAlign::BASELINE_LEFT, b);
-          it.print(18 + wn, y + 18, id(f_small), TextAlign::BASELINE_LEFT, unit);
-          // 30 s trend
-          int px = -1, py = 0;
-          for (int i = 0; i < hn; i++) {
-            if (isnan(h[i])) { px = -1; continue; }
-            int x = 80 + i, yy = y + 14 - (int) (fr(h[i]) * 11 + 0.5f);
-            if (px >= 0) it.line(px, py, x, yy); else it.draw_pixel_at(x, yy);
-            px = x; py = yy;
-          }
-          // verdict mark: filled with a check = good, ring with a dash = ok, ring with a cross = weak
-          const int mx = 122, my = y + 8;
-          if (q == 2) {
-            it.filled_circle(mx, my, 5);
-            it.line(mx - 3, my, mx - 1, my + 2, COLOR_OFF); it.line(mx - 1, my + 2, mx + 3, my - 2, COLOR_OFF);
-          } else {
-            it.circle(mx, my, 5);
-            if (q == 1) it.horizontal_line(mx - 2, my, 5);
-            else { it.line(mx - 2, my - 2, mx + 2, my + 2); it.line(mx + 2, my - 2, mx - 2, my + 2); }
-          }
-          // bar with the "good" tick and the best value so far
-          const int bw = (int) (110 * fr(shown) + 0.5f);
-          it.rectangle(16, y + 20, 112, 5);
-          if (bw) it.filled_rectangle(17, y + 21, bw, 3);
-          const int gx = 17 + (int) (110 * fr(goodv));
-          it.vertical_line(gx, y + 19, 7, gx < 17 + bw ? COLOR_OFF : COLOR_ON);
-          it.draw_pixel_at(gx, y + 18);
+          int x1, y1, wu, hh;
+          it.get_text_bounds(0, 0, unit, id(f_small), TextAlign::TOP_LEFT, &x1, &y1, &wu, &hh);
+          it.print(124, y, id(f_small), TextAlign::BASELINE_RIGHT, unit);
+          it.print(122 - wu, y, id(f_mid), TextAlign::BASELINE_RIGHT, b);
+          if (!ok && shown >= goodv + hyst) { ok = true; pop = t; }
+          else if (ok && shown < goodv - hyst) ok = false;
+          const int bw = (int) (118 * fr(shown) + 0.5f), fx = 5 + bw;   // fill: x 5 .. fx-1
+          const int gx = 5 + (int) (117 * fr(goodv) + 0.5f);
+          it.rectangle(3, by, 122, 11);
+          if (bw) it.filled_rectangle(5, by + 2, bw, 7);
+          for (int yy = by + 3; yy <= by + 7; yy += 2)   // the zone still to reach
+            for (int x = std::max(fx + 1, gx + 2); x <= 121; x++)
+              if (x % 4 == ((yy - by) % 4 == 1 ? 2 : 0)) it.draw_pixel_at(x, yy);
           if (!isnan(peak)) {
-            const int x = 17 + std::min(109, (int) (110 * fr(peak)));
-            it.vertical_line(x, y + 21, 3, x < 17 + bw ? COLOR_OFF : COLOR_ON);
-            it.draw_pixel_at(x - 1, y + 26); it.draw_pixel_at(x, y + 26); it.draw_pixel_at(x + 1, y + 26);
+            const int px = 5 + std::min(117, (int) (117 * fr(peak) + 0.5f));
+            if (px > fx + 1 && abs(px - gx) > 1) for (int yy = by + 2; yy <= by + 8; yy += 2) it.draw_pixel_at(px, yy);   // best so far
+          }
+          for (int yy = by + 1; yy <= by + 9; yy++)
+            it.draw_pixel_at(gx, yy, gx < fx && yy >= by + 2 && yy <= by + 8 ? COLOR_OFF : COLOR_ON);
+          const int s = pop && t - pop < 300 ? 4 : 3;
+          for (int i = 0; i < s; i++) {
+            it.horizontal_line(gx - i, by - 1 - i, 2 * i + 1);
+            it.horizontal_line(gx - i, by + 11 + i, 2 * i + 1);
           }
         };
-        row(0, true, sw, gw, pw, hw, -90, -40, ${spot_wifi_good}, qw, "dBm", L("no Wi-Fi", "kein WLAN"));
-        row(26, false, sb, gb, pb, hb, 0, 100, ${spot_bt_good}, qb, "%",
+        row(15, L("WiFi", "WLAN"), sw, gw, pw, -90, -40, ${spot_wifi_good}, 1.5f, okw, popw, "dBm", L("no WiFi", "kein WLAN"));
+        row(45, "Bluetooth", sb, gb, pb, 0, 100, ${spot_bt_good}, 3.0f, okb, popb, "%",
             bts == "Night mode" ? L("asleep (night)", "schläft (Nacht)") : L("waiting for SMA", "warte auf SMA"));
-        // one line of advice, the new one slides up over the old one
-        const char *m = qw < 0 ? L("No Wi-Fi", "Kein WLAN")
-            : qw == 2 && qb == 2 ? L("Good spot", "Guter Platz")
-            : qb < 0 ? (qw == 0 ? L("Closer to the Wi-Fi", "Näher ans WLAN") : L("Wi-Fi fine, BT asleep", "WLAN passt, BT schläft"))
-            : qw == 0 && qb == 0 ? L("Bad spot", "Schlechter Platz")
-            : qw == 0 ? L("Closer to the Wi-Fi", "Näher ans WLAN")
-            : qb == 0 ? L("Closer to the inverter", "Näher an den WR")
-            : L("Usable spot", "Brauchbarer Platz");
-        if (strcmp(m, msg1) != 0) { msg0 = msg1; msg1 = m; tc = t; }
-        const float e = ease((t - tc) / 350.0f);
-        it.start_clipping(display::Rect(0, 53, 128, 11));
-        it.print(64, 63 - (int) (11 * e), id(f_small), TextAlign::BASELINE_CENTER, msg0);
-        it.print(64, 74 - (int) (11 * e), id(f_small), TextAlign::BASELINE_CENTER, msg1);
-        it.end_clipping();
         return;
       }
       was = false;
@@ -1183,14 +1387,20 @@ display:
       if (dm != pdm) { pdm = dm; pg = 0; ps = t; }
       while (t - ps >= per(pg)) { ps += per(pg); pg = (pg + 1) % np; }
       const uint32_t in = t - ps, PER = per(pg);
+      // The link just came up while "Finding SMA" was on screen: show the found moment first
+      static bool lconn = false;
+      static uint32_t tconn = 0;
+      if (conn && !lconn) tconn = !dm && t - srch_seen < 400 ? t : 0;
+      lconn = conn;
+      const bool fnd = tconn && t - tconn < 900;
       auto draw = [&](int p, int ox, uint32_t a) {
         if (dm) {
           switch (p) { case 0: live(ox); break; case 1: chart(ox); break; case 2: rec(ox, a); break;
-                       case 3: sys(ox); break; case 4: search(ox); break; case 5: morning(ox, in); break;
+                       case 3: sys(ox); break; case 4: search(ox, -1); break; case 5: morning(ox, in); break;
                        case 6: moon(ox, true); break; default: if (ox == 0) fw(in % 7500, 1 + (int) (t / 240000) % 3); }
           return;
         }
-        if (p == 0) { if (asleep) moon(ox, false); else if (conn) live(ox); else search(ox); }
+        if (p == 0) { if (asleep) moon(ox, false); else if (conn) { if (fnd) search(ox, t - tconn); else live(ox); } else search(ox, -1); }
         else if (p == 1) chart(ox);
         else if (p == 2) rec(ox, a);
         else sys(ox);

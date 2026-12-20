@@ -5,7 +5,7 @@ Usage:  python docs/display/render_records.py <main.cpp> <out_dir> [en|de]
 """
 import math, sys
 from pathlib import Path
-from render_display import parse_main
+from render_display import parse_main, lr
 from render_boot import ClipDisplay
 
 ease = lambda f: (lambda f: f * f * (3 - 2 * f))(max(0.0, min(1.0, f)))
@@ -24,35 +24,59 @@ def fdate(d, year, DE):
     return "%d %s %d" % (dd, MON[(m + 11) % 12], y) if year else "%d %s" % (dd, MON[(m + 11) % 12])
 
 
+TROPHY = (".#########.", "#.#######.#", "#.#######.#", ".#.#####.#.", "...#####...",
+          "....###....", ".....#.....", ".....#.....", "...#####...", "..#######..")
+
+
 def rec(d, ox, a, v, DE):
     L = lambda en, de: de if DE else en
     dec = (lambda b: b.replace(".", ",")) if DE else (lambda b: b)
     today = v["today"]
-    d.frect(ox + 2, 0, 7, 4); d.hline(ox + 3, 4, 5); d.hline(ox + 4, 5, 3)
-    d.vline(ox + 5, 6, 2); d.hline(ox + 3, 8, 5)
-    d.vline(ox, 0, 3); d.pixel(ox + 1, 3); d.vline(ox + 10, 0, 3); d.pixel(ox + 9, 3)
-    d.text(ox + 14, 0, "f_small", L("Best day", "Bester Tag"))
-    d.text(ox + 127, 0, "f_small", fdate(v["day_day"], True, DE), "tr")
-    d.text(ox, 12, "f_mid", dec("%.1f kWh" % v["day_kwh"]) if v["day_kwh"] > 0 else "-- kWh")
-    d.text(ox + 127, 11, "f_small", L("peak", "Spitze"), "tr")
-    d.text(ox + 127, 20, "f_small", dec("%.2f kW" % v["peak_kw"]) if v["peak_kw"] > 0 else "-- kW", "tr")
+    cx, cy = ox + 26, 32
     best = v["day_kwh"] if v["day_kwh"] > 0 else math.nan
-    f = 0 if math.isnan(today) or math.isnan(best) else min(1.0, today / best)
-    g = ease((a - 250) / 1100.0)
-    bw = rnd(124 * f * g)
-    d.rect(ox, 33, 128, 7)
-    if bw: d.frect(ox + 2, 35, bw, 3)
-    if bw > 6:
-        gx = ((a + 2600) % 4000) * (bw + 12) // 1400 - 6
-        if 0 < gx < bw - 2: d.vline(ox + 2 + gx, 35, 3, 0); d.pixel(ox + 3 + gx, 36, 0)
-    if v["month_kwh"] > 0 and not math.isnan(best):
-        mx = ox + 2 + rnd(124 * min(1.0, v["month_kwh"] / best))
-        d.vline(mx, 31, 11, 0 if mx < ox + 2 + bw else 1); d.pixel(mx, 31); d.pixel(mx, 41)
-    d.text(ox, 43, "f_small", "%s -- kWh" % L("today", "heute") if math.isnan(today) else dec("%s %.1f kWh" % (L("today", "heute"), today)))
-    if not math.isnan(today) and not math.isnan(best): d.text(ox + 127, 43, "f_small", "%.0f %%" % (100 * today / best), "tr")
-    d.vline(ox + 1, 55, 7)
-    d.text(ox + 5, 53, "f_small", L("this month", "im Monat"))
-    d.text(ox + 127, 53, "f_small", dec("%.1f kWh" % v["month_kwh"]) if v["month_kwh"] > 0 else "--", "tr")
+    has = not math.isnan(today) and not math.isnan(best)
+    f = max(0.0, min(1.0, today / best)) if has else 0
+    u = max(0.0, min(1.0, (a - 150) / 1100.0))
+    sw = f * (1 - (1 - u) ** 3)
+    for dg in range(0, 360, 9):
+        an = dg * 0.0174533
+        d.pixel(cx + lr(math.sin(an) * 21), cy - lr(math.cos(an) * 21))
+    if sw > 0:
+        ro = 23 + (1 if f >= 1 and u >= 1 and a % 2000 < 260 else 0)
+        end = sw * 6.28319
+        an = 0.0
+        while an <= end:
+            for rr in range(19, ro + 1): d.pixel(cx + lr(math.sin(an) * rr), cy - lr(math.cos(an) * rr))
+            an += 0.02
+        d.fcircle(cx, cy - 21, 2)
+        d.fcircle(cx + lr(math.sin(end) * 21), cy - lr(math.cos(end) * 21), 2)
+        if u >= 1 and a >= 1250:
+            gt = (a - 1250) % 4000
+            if gt < 700:
+                ga = end * gt / 700.0
+                an = ga - 0.07
+                while an <= ga + 0.07:
+                    d.pixel(cx + lr(math.sin(an) * 21), cy - lr(math.cos(an) * 21), 0)
+                    an += 0.02
+    d.text(cx, cy + 1, "f_mid", "%.0f %%" % (100 * sw) if has else "--", "bc")
+    d.text(cx, cy + 12, "f_small", L("today", "heute"), "bc")
+    for ty, row in enumerate(TROPHY):
+        for tx, ch in enumerate(row):
+            if ch == "#": d.pixel(ox + 53 + tx, 3 + ty)
+    d.text(ox + 67, 2, "f_small", L("Best day", "Bester Tag"))
+    ru = max(0.0, min(1.0, (a - 300) / 500.0)); w = ru - 1
+    dy = lr(8 * (-2.70158 * w ** 3 - 1.70158 * w * w))
+    b = dec("%.1f" % v["day_kwh"]) if v["day_kwh"] > 0 else "--"
+    fv = "f_big" if v["day_kwh"] < 100 else "f_mid"
+    wn = d.width(fv, b)
+    d.clip(ox + 53, 14, 72, 22)
+    d.text(ox + 53, 33 + dy, fv, b, "bl")
+    d.text(ox + 55 + wn, 33 + dy, "f_small", "kWh", "bl")
+    d.unclip()
+    d.text(ox + 53, 45, "f_small", fdate(v["day_day"], True, DE), "bl")
+    for x in range(53, 125, 2): d.pixel(ox + x, 49)
+    d.text(ox + 53, 60, "f_small", L("Peak", "Spitze"), "bl")
+    d.text(ox + 124, 60, "f_small", dec("%.2f kW" % v["peak_kw"]) if v["peak_kw"] > 0 else "-- kW", "br")
 
 
 RK = ((0, 30, 13, 16), (420, 98, 10, 18), (950, 64, 7, 20), (2500, 16, 12, 14), (2950, 112, 14, 16), (3500, 60, 8, 18))

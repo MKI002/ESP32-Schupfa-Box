@@ -75,13 +75,13 @@ watts in the morning and goes dark when the modules are done in the evening.
 </p>
 <p align="center">
   <img src="docs/images/display/anim-history.gif" width="262" alt="History page: power graph of the last 6 hours">
-  <img src="docs/images/display/anim-system.gif" width="262" alt="System page: Home Assistant link, IP address, Wi-Fi bars and Bluetooth state">
-  <img src="docs/images/display/anim-records.gif" width="262" alt="Records page: best day with its energy, peak power, today as a bar against the best day, then fireworks for a new record">
+  <img src="docs/images/display/anim-system.gif" width="262" alt="System page: small Home Assistant logo with a heartbeat line, Wi-Fi and Bluetooth bars, IP address and uptime">
+  <img src="docs/images/display/anim-records.gif" width="262" alt="Records page: today as a ring against the best day, the best day with its energy and date, peak power, then fireworks for a new record">
 </p>
 <p align="center">
-  <img src="docs/images/display/anim-night.gif" width="262" alt="Good night: moon, stars and the energy of the day">
-  <img src="docs/images/display/anim-searching-sma.gif" width="262" alt="Searching page: Bluetooth symbol with radio waves">
-  <img src="docs/images/display/anim-spot-finder.gif" width="262" alt="Spot finder: Wi-Fi in dBm and Bluetooth in percent, large, with bars, trend and a verdict">
+  <img src="docs/images/display/anim-night.gif" width="262" alt="Good night: the moon rises, stars twinkle, a shooting star, z's and a sheep hopping a fence">
+  <img src="docs/images/display/anim-searching-sma.gif" width="262" alt="Searching page: the Bluetooth rune pings, then the link is found">
+  <img src="docs/images/display/anim-spot-finder.gif" width="262" alt="Spot finder: Wi-Fi and Bluetooth bars across the screen with a goal line">
 </p>
 
 | Page | Shown when | Content |
@@ -90,11 +90,11 @@ watts in the morning and goes dark when the modules are done in the evening.
 | Good morning | 5 minutes, once a day, when the first watts arrive | sunrise, a short boot bar, then the watts coming in |
 | Live | inverter connected | the sun on its bow from the start to the end of the production day, power, energy today |
 | History | during the day | power of the last 6 hours |
-| System | during the day | Home Assistant link, IP address, Wi-Fi signal, Bluetooth signal |
-| Records | during the day | best day with date and energy, highest peak power, today as a bar against the best day with a mark at the best day of this month. A new record plays 6 seconds of fireworks |
-| Good night | 5 minutes, when production is over, then the display goes dark | moon, stars, energy of the day |
-| Searching | no Bluetooth link | Bluetooth symbol with radio waves |
-| Spot finder | switch "Display spot finder" (turns itself off after 30 minutes) | Wi-Fi (dBm) and Bluetooth (%) large, each with a bar, a tick at "good", the best value so far, the last 30 seconds and a verdict mark; one line of advice ("Good spot", "Closer to the Wi-Fi", ...). The inverter reports Bluetooth about every 10 seconds while it is on |
+| System | during the day | a small Home Assistant logo with a heartbeat line (it beats while Home Assistant is connected, a dotted line when not), Wi-Fi and Bluetooth as bars with their values, IP address and uptime taking turns |
+| Records | during the day | today as a ring against the best day (it sweeps in and fills, pulses when today is the best), the best day with energy and date, the highest peak power. A new record plays 6 seconds of fireworks |
+| Good night | 5 minutes, when production is over, then the display goes dark | the moon rises into a new random sky each time: twinkling stars, shooting stars, drifting z's and now and then a satellite or a sheep hopping a fence; energy of the day |
+| Searching | no Bluetooth link | the Bluetooth rune sends out pings with a small satellite circling it, the link state slides in; when the link comes up the rings fall into the rune and a check pops |
+| Spot finder | switch "Display spot finder" (turns itself off after 30 minutes) | "WiFi" and "Bluetooth" with their value (dBm, %) and a bar across the whole screen. A goal line with two arrowheads marks "good from here" and pops when the bar crosses it, the zone still to reach is dotted, a dotted mark holds the best value so far. Without a value the bar is empty and says why ("no WiFi", "waiting for SMA", "asleep (night)"). The inverter reports Bluetooth about every 10 seconds while it is on |
 | Setup | no Wi-Fi for a minute (the setup hotspot is open) | how to join the hotspot or set up Wi-Fi over USB |
 
 **How it knows.** The box only looks at the inverter, not at the clock or the weather:
@@ -116,8 +116,8 @@ watts in the morning and goes dark when the modules are done in the evening.
   "unknown": the first value fills it without fireworks. The records live in flash and are only
   written when one falls; starting values can be set with `record_*` at the top of the YAML,
   and the button "Reset records" clears them.
-- *Spot finder:* good is Wi-Fi from -67 dBm and Bluetooth from 60 %, ok from -75 dBm and 40 %,
-  below that weak (`spot_wifi_*`, `spot_bt_*`). The advice follows the weaker link.
+- *Spot finder:* the goal line sits at -67 dBm for Wi-Fi and at 60 % for Bluetooth
+  (`spot_wifi_good`, `spot_bt_good`).
 
 The three thresholds are `wake_watts`, `idle_watts` and `idle_minutes` at the top of the YAML.
 The logic lives in [`firmware/day_state.h`](firmware/day_state.h) and
