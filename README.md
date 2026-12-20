@@ -64,33 +64,37 @@ while Home Assistant is down. A small OLED shows what is going on without openin
 
 ## The display
 
-A 0.96" OLED with 128 x 64 pixels. During the day three pages rotate, 30 seconds each, with a
+A 0.96" OLED with 128 x 64 pixels. During the day four pages rotate, 30 seconds each, with a
 slide between them. The display follows the production day by itself: it wakes with the first
 watts in the morning and goes dark when the modules are done in the evening.
 
 <p align="center">
+  <img src="docs/images/display/anim-boot.gif" width="262" alt="Boot: a line opens like a CRT, the Home Assistant logo draws itself, the name types in, Wi-Fi, Home Assistant and Bluetooth tick off, then a wipe to the pages">
+  <img src="docs/images/display/anim-good-morning.gif" width="262" alt="Good morning: the sun rises, a boot bar fills, then the first watts of the day">
   <img src="docs/images/display/anim-live.gif" width="262" alt="Live page: the sun travelling on its bow through the day, current power and energy today">
+</p>
+<p align="center">
   <img src="docs/images/display/anim-history.gif" width="262" alt="History page: power graph of the last 6 hours">
   <img src="docs/images/display/anim-system.gif" width="262" alt="System page: Home Assistant link, IP address, Wi-Fi bars and Bluetooth state">
+  <img src="docs/images/display/anim-records.gif" width="262" alt="Records page: best day with its energy, peak power, today as a bar against the best day, then fireworks for a new record">
 </p>
 <p align="center">
-  <img src="docs/images/display/anim-good-morning.gif" width="262" alt="Good morning: the sun rises, a boot bar fills, then the first watts of the day">
   <img src="docs/images/display/anim-night.gif" width="262" alt="Good night: moon, stars and the energy of the day">
   <img src="docs/images/display/anim-searching-sma.gif" width="262" alt="Searching page: Bluetooth symbol with radio waves">
-</p>
-<p align="center">
-  <img src="docs/images/display/anim-boot.gif" width="262" alt="Boot: a line opens like a CRT, the Home Assistant logo draws itself, the name types in, Wi-Fi, Home Assistant and Bluetooth tick off, then a wipe to the pages">
+  <img src="docs/images/display/anim-spot-finder.gif" width="262" alt="Spot finder: Wi-Fi in dBm and Bluetooth in percent, large, with bars, trend and a verdict">
 </p>
 
 | Page | Shown when | Content |
 | --- | --- | --- |
 | Boot | after power-up, 6 to 20 seconds | the Home Assistant logo draws itself, then Wi-Fi, Home Assistant and Bluetooth tick off as they really connect |
+| Good morning | 5 minutes, once a day, when the first watts arrive | sunrise, a short boot bar, then the watts coming in |
 | Live | inverter connected | the sun on its bow from the start to the end of the production day, power, energy today |
 | History | during the day | power of the last 6 hours |
-| System | during the day | Home Assistant link, IP address, Wi-Fi signal, Bluetooth state |
-| Good morning | 5 minutes, once a day, when the first watts arrive | sunrise, a short boot bar, then the watts coming in |
+| System | during the day | Home Assistant link, IP address, Wi-Fi signal, Bluetooth signal |
+| Records | during the day | best day with date and energy, highest peak power, today as a bar against the best day with a mark at the best day of this month. A new record plays 6 seconds of fireworks |
 | Good night | 5 minutes, when production is over, then the display goes dark | moon, stars, energy of the day |
 | Searching | no Bluetooth link | Bluetooth symbol with radio waves |
+| Spot finder | switch "Display spot finder" (turns itself off after 30 minutes) | Wi-Fi (dBm) and Bluetooth (%) large, each with a bar, a tick at "good", the best value so far, the last 30 seconds and a verdict mark; one line of advice ("Good spot", "Closer to the Wi-Fi", ...). The inverter reports Bluetooth about every 10 seconds while it is on |
 | Setup | no Wi-Fi for a minute (the setup hotspot is open) | how to join the hotspot or set up Wi-Fi over USB |
 
 **How it knows.** The box only looks at the inverter, not at the clock or the weather:
@@ -104,19 +108,31 @@ watts in the morning and goes dark when the modules are done in the evening.
 - *The bow on the Live page* spans the production day the box has learned: today's first watts to
   yesterday's end. On the very first day it uses the calculated sunrise and sunset.
 
+- *Records:* a higher peak power counts at once and gets fireworks when it beats the record of an
+  earlier day (once a day; a peak creeping up later that day is saved silently). The day's energy
+  is only certain when production is over, so the best day and the best day of the month are
+  judged at "good night". The month is celebrated from the 8th on, so its first days do not
+  count as a record by default, and winter gets its own small party. A record of 0 means
+  "unknown": the first value fills it without fireworks. The records live in flash and are only
+  written when one falls; starting values can be set with `record_*` at the top of the YAML,
+  and the button "Reset records" clears them.
+- *Spot finder:* good is Wi-Fi from -67 dBm and Bluetooth from 60 %, ok from -75 dBm and 40 %,
+  below that weak (`spot_wifi_*`, `spot_bt_*`). The advice follows the weaker link.
+
 The three thresholds are `wake_watts`, `idle_watts` and `idle_minutes` at the top of the YAML.
 The logic lives in [`firmware/day_state.h`](firmware/day_state.h) and
-[`firmware/day_arc.h`](firmware/day_arc.h) and is tested on the PC against simulated days
+[`firmware/day_arc.h`](firmware/day_arc.h), the records in [`firmware/records.h`](firmware/records.h), and is tested on the PC against simulated days
 ([`firmware/test`](firmware/test)).
 
-Four switches show up in Home Assistant:
+Five switches show up in Home Assistant:
 
 | Switch | Effect |
 | --- | --- |
-| Display demo | cycles through all pages and both greetings with example values, also at night |
+| Display demo | cycles through all pages, both greetings and the fireworks with example values, also at night |
 | Display night rest | display sleeps from "good night" until the first watts of the next day (on by default). Off: display always on |
 | Display only on touch | display stays off and wakes for a minute on touch (needs a wire to GPIO4) |
 | Display test frame | 1-pixel border and centre cross, to check the alignment of the case window |
+| Display spot finder | shows the spot finder page to find the best place for the box; turns itself off after 30 minutes |
 
 ## Hardware
 
@@ -173,10 +189,11 @@ and `sensor.esp32_schupfa_box_energy_today`.
 
 | Kind | Entities |
 | --- | --- |
-| Sensors | Power, Energy today, Energy total, voltage / current / power for L1 to L3, voltage / current / power for PV1 and PV2, Wi-Fi signal, Bluetooth signal (0 to 100 %, as the inverter reports it) |
-| Text sensors | Status, Bluetooth, Day state (Boot, Asleep, Morning, Awake, Evening), PVOutput last upload |
+| Sensors | Power, Energy today, Energy total, Record peak power, Record day energy, Best day this month, voltage / current / power for L1 to L3, voltage / current / power for PV1 and PV2, Wi-Fi signal, Bluetooth signal (0 to 100 %, as the inverter reports it) |
+| Text sensors | Status, Bluetooth, Day state (Boot, Asleep, Morning, Awake, Evening), PVOutput last upload, Record peak date, Record day date |
 | Binary sensors | Touch, PVOutput upload (OK / Problem) |
-| Switches | the four display switches above |
+| Switches | the five display switches above |
+| Buttons | Reset records |
 
 ## PVOutput
 

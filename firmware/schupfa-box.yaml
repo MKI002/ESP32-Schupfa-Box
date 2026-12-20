@@ -26,6 +26,20 @@ substitutions:
   idle_minutes: "20"
   # Seconds each display page stays before the next one slides in
   page_seconds: "30"
+  # Spot finder page: limits for "good" and "ok" (Wi-Fi in dBm, Bluetooth in % as
+  # the inverter reports it); below "ok" counts as weak
+  spot_wifi_good: "-67"
+  spot_wifi_ok: "-75"
+  spot_bt_good: "60"
+  spot_bt_ok: "40"
+  # Records page: starting values (0 = unknown, the first day fills them). Days as yyyymmdd.
+  # Only used the very first time; after that the box keeps its own records in flash.
+  record_peak_kw: "0"
+  record_peak_day: "0"
+  record_day_kwh: "0"
+  record_day_day: "0"
+  record_month_kwh: "0"
+  record_month_day: "0"
 
 esphome:
   name: ${name}
@@ -33,6 +47,7 @@ esphome:
   includes:
     - day_state.h
     - day_arc.h
+    - records.h
   on_boot:
     priority: -100
     then:
@@ -45,6 +60,12 @@ esphome:
           c.idle_hold_s = ${idle_minutes} * 60;
           schupfa::day() = schupfa::DayState(c);
           schupfa::day().set_morning_day(id(morning_day));
+          // Records (firmware/records.h) from flash
+          auto &rv = schupfa::records().v;
+          rv.peak_kw = id(rec_peak_kw); rv.peak_day = id(rec_peak_day);
+          rv.day_kwh = id(rec_day_kwh); rv.day_day = id(rec_day_day);
+          rv.month_kwh = id(rec_month_kwh); rv.month_day = id(rec_month_day);
+          rv.closed_day = id(rec_closed_day);
 
 external_components:
   # Copy of keerekeerweere/esphome_smabluetooth (14f2a44) that starts searching 60 minutes
@@ -161,6 +182,42 @@ globals:
   - id: pvo_failed
     type: bool
     initial_value: 'false'
+  # Records (records.h), kept in flash; written only when a record falls
+  - id: rec_peak_kw
+    type: float
+    restore_value: true
+    initial_value: '${record_peak_kw}'
+  - id: rec_peak_day
+    type: int32_t
+    restore_value: true
+    initial_value: '${record_peak_day}'
+  - id: rec_day_kwh
+    type: float
+    restore_value: true
+    initial_value: '${record_day_kwh}'
+  - id: rec_day_day
+    type: int32_t
+    restore_value: true
+    initial_value: '${record_day_day}'
+  - id: rec_month_kwh
+    type: float
+    restore_value: true
+    initial_value: '${record_month_kwh}'
+  - id: rec_month_day
+    type: int32_t
+    restore_value: true
+    initial_value: '${record_month_day}'
+  - id: rec_closed_day
+    type: int32_t
+    restore_value: true
+    initial_value: '0'
+  # Fireworks for a new record: what (records.h Party) and since when (millis)
+  - id: party_kind
+    type: int
+    initial_value: '0'
+  - id: party_ms
+    type: uint32_t
+    initial_value: '0'
 
 # SNTP so the clock (day change, PVOutput timestamps) works without HA
 time:
@@ -203,11 +260,31 @@ interval:
             if (a.start_day != id(arc_day)) id(arc_day) = a.start_day;
           }
           prev = ph;
+          // Records: new peak right away, the day when the production is over
+          {
+            auto &rc = schupfa::records();
+            const bool live = id(bt).state == "Connected";
+            const auto party = rc.update((uint32_t) (esp_timer_get_time() / 1000000),
+                                         n.is_valid() ? n.year * 10000 + n.month * 100 + n.day_of_month : 0,
+                                         live ? p : NAN, live ? id(e_day).state : NAN, ph == schupfa::Phase::EVENING);
+            if (rc.changed()) {
+              const auto &v = rc.v;
+              if (id(rec_peak_kw) != v.peak_kw) id(rec_peak_kw) = v.peak_kw;
+              if (id(rec_peak_day) != v.peak_day) id(rec_peak_day) = v.peak_day;
+              if (id(rec_day_kwh) != v.day_kwh) id(rec_day_kwh) = v.day_kwh;
+              if (id(rec_day_day) != v.day_day) id(rec_day_day) = v.day_day;
+              if (id(rec_month_kwh) != v.month_kwh) id(rec_month_kwh) = v.month_kwh;
+              if (id(rec_month_day) != v.month_day) id(rec_month_day) = v.month_day;
+              if (id(rec_closed_day) != v.closed_day) id(rec_closed_day) = v.closed_day;
+            }
+            if (party != schupfa::Party::NONE) { id(party_kind) = (int) party; id(party_ms) = millis(); }
+          }
+          const bool partying = id(party_kind) != 0 && millis() - id(party_ms) < 6500;
           if (wifi::global_wifi_component->is_connected()) id(wifi_seen) = millis();
-          // Boot animation at 25 fps, the pages at the normal rate
-          const uint32_t ui = id(boot_on) ? 40 : 80;
+          // Boot animation, fireworks, spot finder and demo at 25 fps, the pages at the normal rate
+          const uint32_t ui = id(boot_on) || partying || id(spot_find).state || id(demo).state ? 40 : 80;
           if (id(oled).get_update_interval() != ui) { id(oled).set_update_interval(ui); id(oled).start_poller(); }
-          bool forced = id(demo).state || id(test_frame).state || millis() < id(awake_until) || id(boot_on) ||
+          bool forced = id(demo).state || id(test_frame).state || id(spot_find).state || millis() < id(awake_until) || id(boot_on) || partying ||
                         millis() - id(wifi_seen) > 60000;
           bool off = !forced && (id(touch_only).state || (id(night_rest).state && !schupfa::day().display_on()));
           if (off && id(oled).is_on()) id(oled).turn_off();
@@ -264,7 +341,40 @@ http_request:
   timeout: 10s
   verify_ssl: true
 
+script:
+  - id: spot_find_timeout
+    mode: restart
+    then:
+      - delay: 30min
+      - switch.turn_off: spot_find
+
+button:
+  # Clears the records; the next production day fills them again (without fireworks)
+  - platform: template
+    name: "Reset records"
+    entity_category: config
+    on_press:
+      - lambda: |-
+          schupfa::records().reset();
+          id(rec_peak_kw) = 0; id(rec_peak_day) = 0; id(rec_day_kwh) = 0; id(rec_day_day) = 0;
+          id(rec_month_kwh) = 0; id(rec_month_day) = 0; id(rec_closed_day) = 0;
+
 switch:
+  # Spot finder: page with Wi-Fi and Bluetooth strength live, to find the best
+  # spot for the box. Display stays on; switches itself off after 30 minutes.
+  - platform: template
+    id: spot_find
+    name: "Display spot finder"
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    entity_category: config
+    on_turn_on:
+      - lambda: id(sma_inverter).set_fast_signal(true);
+      - script.execute: spot_find_timeout
+    on_turn_off:
+      - lambda: id(sma_inverter).set_fast_signal(false);
+      - script.stop: spot_find_timeout
+
   # Cycles through all pages with sample values (works at night too)
   - platform: template
     id: demo
@@ -324,6 +434,26 @@ binary_sensor:
     lambda: return id(pvo_failed);
 
 text_sensor:
+  # Dates of the records (ISO), the values are sensors below
+  - platform: template
+    name: "Record peak date"
+    icon: mdi:trophy-outline
+    update_interval: 60s
+    lambda: |-
+      int32_t d = schupfa::records().v.peak_day;
+      if (d <= 0) return {};
+      char b[12]; snprintf(b, sizeof b, "%04d-%02d-%02d", (int) (d / 10000), (int) (d / 100 % 100), (int) (d % 100));
+      return {b};
+  - platform: template
+    name: "Record day date"
+    icon: mdi:trophy-outline
+    update_interval: 60s
+    lambda: |-
+      int32_t d = schupfa::records().v.day_day;
+      if (d <= 0) return {};
+      char b[12]; snprintf(b, sizeof b, "%04d-%02d-%02d", (int) (d / 10000), (int) (d / 100 % 100), (int) (d % 100));
+      return {b};
+
   # Time of the last successful upload. A text sensor keeps the exact second; a float sensor
   # would round a Unix time to steps of about two minutes.
   - platform: template
@@ -353,6 +483,32 @@ text_sensor:
       id: ip
 
 sensor:
+  # Records (records.h)
+  - platform: template
+    name: "Record peak power"
+    icon: mdi:trophy
+    unit_of_measurement: kW
+    device_class: power
+    accuracy_decimals: 2
+    update_interval: 60s
+    lambda: 'float v = schupfa::records().v.peak_kw; return v > 0 ? v : NAN;'
+  - platform: template
+    name: "Record day energy"
+    icon: mdi:trophy
+    unit_of_measurement: kWh
+    device_class: energy
+    accuracy_decimals: 1
+    update_interval: 60s
+    lambda: 'float v = schupfa::records().v.day_kwh; return v > 0 ? v : NAN;'
+  - platform: template
+    name: "Best day this month"
+    icon: mdi:trophy-variant-outline
+    unit_of_measurement: kWh
+    device_class: energy
+    accuracy_decimals: 1
+    update_interval: 60s
+    lambda: 'float v = schupfa::records().v.month_kwh; return v > 0 ? v : NAN;'
+
   # Position of the home, for the calculated sunrise/sunset of the sun bow
   # until the box has learned its own production day
   - platform: homeassistant
@@ -771,32 +927,267 @@ display:
         if (conn && (t / 500) % 2) it.filled_circle(ox + 124, 57, 2);
       };
 
+      // Date of a record (yyyymmdd) for the display
+      auto fdate = [&](char *b, size_t n, int32_t d, bool year) {
+        static const char *MON[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+        const int y = d / 10000, m = d / 100 % 100, dd = d % 100;
+        if (d <= 0) snprintf(b, n, "--");
+        else if (DE) { if (year) snprintf(b, n, "%d.%d.%d", dd, m, y); else snprintf(b, n, "%d.%d.", dd, m); }
+        else { if (year) snprintf(b, n, "%d %s %d", dd, MON[(m + 11) % 12], y); else snprintf(b, n, "%d %s", dd, MON[(m + 11) % 12]); }
+      };
+
+      // Records: the best day ever with its energy, the highest peak power, today as a
+      // bar against the best day (with a tick at the best day of this month).
+      // a = ms the page has been on screen: the bar fills up, then a glint runs over it.
+      auto rec = [&](int ox, uint32_t a) {
+        schupfa::RecordValues v = schupfa::records().v;
+        float today = E;
+        if (dm) { v.peak_kw = 9.11f; v.peak_day = 20140623; v.day_kwh = 89.9f; v.day_day = 20140622;
+                  v.month_kwh = 41.3f; v.month_day = 20260607; today = 36.2f; }
+        char b[24], c[24];
+        // trophy
+        it.filled_rectangle(ox + 2, 0, 7, 4);
+        it.horizontal_line(ox + 3, 4, 5); it.horizontal_line(ox + 4, 5, 3);
+        it.vertical_line(ox + 5, 6, 2); it.horizontal_line(ox + 3, 8, 5);
+        it.vertical_line(ox, 0, 3); it.draw_pixel_at(ox + 1, 3);
+        it.vertical_line(ox + 10, 0, 3); it.draw_pixel_at(ox + 9, 3);
+        it.print(ox + 14, 0, id(f_small), L("Best day", "Bester Tag"));
+        fdate(b, sizeof b, v.day_day, true);
+        it.print(ox + 127, 0, id(f_small), TextAlign::TOP_RIGHT, b);
+        if (v.day_kwh > 0) { snprintf(b, sizeof b, "%.1f kWh", v.day_kwh); dec(b); } else snprintf(b, sizeof b, "-- kWh");
+        it.print(ox, 12, id(f_mid), b);
+        if (v.peak_kw > 0) { snprintf(c, sizeof c, "%.2f kW", v.peak_kw); dec(c); } else snprintf(c, sizeof c, "-- kW");
+        it.print(ox + 127, 11, id(f_small), TextAlign::TOP_RIGHT, L("peak", "Spitze"));
+        it.print(ox + 127, 20, id(f_small), TextAlign::TOP_RIGHT, c);
+        // today against the best day
+        const float best = v.day_kwh > 0 ? v.day_kwh : NAN;
+        const float f = isnan(today) || isnan(best) ? 0 : std::min(1.0f, today / best);
+        const float g = ease(((int32_t) a - 250) / 1100.0f);
+        const int bw = (int) lroundf(124 * f * g);
+        it.rectangle(ox, 33, 128, 7);
+        if (bw) it.filled_rectangle(ox + 2, 35, bw, 3);
+        if (bw > 6) {  // glint every 4 s
+          const int gx = (int) ((a + 2600) % 4000) * (bw + 12) / 1400 - 6;
+          if (gx > 0 && gx < bw - 2) { it.vertical_line(ox + 2 + gx, 35, 3, COLOR_OFF); it.draw_pixel_at(ox + 3 + gx, 36, COLOR_OFF); }
+        }
+        if (v.month_kwh > 0 && !isnan(best)) {
+          const int mx = ox + 2 + (int) lroundf(124 * std::min(1.0f, v.month_kwh / best));
+          it.vertical_line(mx, 31, 11, mx < ox + 2 + bw ? COLOR_OFF : COLOR_ON);
+          it.draw_pixel_at(mx, 31); it.draw_pixel_at(mx, 41);
+        }
+        if (isnan(today)) snprintf(b, sizeof b, "%s -- kWh", L("today", "heute"));
+        else { snprintf(b, sizeof b, "%s %.1f kWh", L("today", "heute"), today); dec(b); }
+        it.print(ox, 43, id(f_small), b);
+        if (!isnan(today) && !isnan(best)) { snprintf(c, sizeof c, "%.0f %%", 100 * today / best); it.print(ox + 127, 43, id(f_small), TextAlign::TOP_RIGHT, c); }
+        it.vertical_line(ox + 1, 55, 7);  // same mark as on the bar
+        it.print(ox + 5, 53, id(f_small), L("this month", "im Monat"));
+        if (v.month_kwh > 0) { snprintf(b, sizeof b, "%.1f kWh", v.month_kwh); dec(b); } else snprintf(b, sizeof b, "--");
+        it.print(ox + 127, 53, id(f_small), TextAlign::TOP_RIGHT, b);
+      };
+
+      // Fireworks for a new record (records.h Party: 1 peak, 2 best day, 3 best of the month):
+      // rockets rise and slow down, burst into sparks that drift, fall and fade;
+      // the record opens in a box in the middle. a = ms since it started (6.5 s).
+      auto fw = [&](uint32_t a, int kind) {
+        static const int16_t RK[6][4] = {  // launch ms, x, burst height, sparks
+            {0, 30, 13, 16}, {420, 98, 10, 18}, {950, 64, 7, 20}, {2500, 16, 12, 14}, {2950, 112, 14, 16}, {3500, 60, 8, 18}};
+        for (int r = 0; r < 6; r++) {
+          const int32_t s = (int32_t) a - RK[r][0];
+          if (s < 0) continue;
+          const float bx0 = RK[r][1], by0 = RK[r][2];
+          if (s < 650) {  // rising, easing out towards the top, with a short trail
+            auto yat = [&](int32_t m) { float u = std::max(0.0f, m / 650.0f); u = 1 - (1 - u) * (1 - u) * (1 - u); return 64 - (64 - by0) * u; };
+            const float wob = 1.2f * sinf(s / 90.0f + r);
+            it.line(bx0 + wob, yat(s), bx0 + wob * 0.5f, yat(s - 90));
+            it.draw_pixel_at((int) bx0, (int) yat(s - 160));
+            continue;
+          }
+          const int32_t b = s - 650;
+          if (b > 1700) continue;
+          if (b < 110) it.filled_circle((int) bx0, (int) by0, 2 + b / 40);
+          const int n = RK[r][3];
+          const float bt = b / 1000.0f;
+          for (int i = 0; i < n; i++) {
+            const float an = i * 6.28318f / n + r * 0.41f;
+            const float sp = 19.0f + ((i * 7 + r * 3) % 5) * 2.0f;
+            auto at = [&](float tt, float &x, float &y) {
+              const float d = sp * (1 - expf(-tt / 0.28f));
+              x = bx0 + cosf(an) * d; y = by0 + sinf(an) * d * 0.85f + 9.0f * tt * tt;
+            };
+            float x, y, x2, y2;
+            at(bt, x, y);
+            if (b < 650) { at(std::max(0.0f, bt - 0.09f), x2, y2); it.line(x2, y2, x, y); }       // streaks
+            else if (b < 1100) { it.draw_pixel_at((int) x, (int) y); it.draw_pixel_at((int) x + 1, (int) y); }  // sparks
+            else if (((b / 60 + i) % 3) != 0) it.draw_pixel_at((int) x, (int) y);                // twinkle out
+          }
+        }
+        // the record in a box that opens from the middle
+        const float o = ease(((int32_t) a - 900) / 420.0f) * (1 - ease(((int32_t) a - 6000) / 400.0f));
+        if (o <= 0) return;
+        const int hw = (int) lroundf(60 * o);
+        it.filled_rectangle(64 - hw, 19, 2 * hw, 30, COLOR_OFF);
+        it.rectangle(64 - hw, 19, 2 * hw, 30);
+        it.start_clipping(display::Rect(65 - hw, 20, std::max(0, 2 * hw - 2), 28));
+        const auto &v = schupfa::records().v;
+        char b[28];
+        if (kind == 1) { snprintf(b, sizeof b, "%.2f kW %s", dm ? 9.24f : v.peak_kw, L("peak", "Spitze")); }
+        else if (kind == 2) { snprintf(b, sizeof b, "%.1f kWh %s", dm ? 91.2f : v.day_kwh, L("in a day", "am Tag")); }
+        else {
+          static const char *MEN[] = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
+          static const char *MDE[] = {"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"};
+          const int m = ((dm ? 20261212 : v.month_day) / 100 % 100 + 11) % 12;
+          snprintf(b, sizeof b, "%.1f kWh %s %s", dm ? 7.4f : v.month_kwh, L("in", "im"), DE ? MDE[m] : MEN[m]);
+        }
+        dec(b);
+        const int lift = (int) lroundf(4 * (1 - ease(((int32_t) a - 1100) / 500.0f)));
+        it.print(64, 21 + lift, id(f_mid), TextAlign::TOP_CENTER,
+                 kind == 3 ? L("Best this month!", "Monatsrekord!") : L("New record!", "Neuer Rekord!"));
+        it.print(64, 35 + lift, id(f_small), TextAlign::TOP_CENTER, b);
+        it.end_clipping();
+      };
+
+      // Spot finder (switch "Display spot finder"): Wi-Fi and Bluetooth big and live, to
+      // find the best place for the box. Wi-Fi is read every second and smoothed; the
+      // inverter reports its Bluetooth signal about every 10 s while this page is on.
+      // Each row: icon, value, 30 s trend, a small verdict mark, and a bar that glides
+      // to the value with a tick at "good" and a marker at the best value so far.
+      static bool was = false;
+      if (id(spot_find).state) {
+        static uint32_t ts = 0, tb = 0, tc = 0;
+        static float sw = NAN, sb = NAN, gw = NAN, gb = NAN, pw = NAN, pb = NAN, hw[30], hb[30];
+        static uint8_t hn = 0;
+        static const char *msg0 = "", *msg1 = "";
+        if (!was) { was = true; sw = sb = gw = gb = pw = pb = NAN; hn = 0; ts = t - 1000; tb = t; msg0 = msg1 = ""; tc = t; }
+        const bool wok = wifi::global_wifi_component->is_connected();
+        if (t - ts >= 1000) {
+          ts += 1000;
+          const float rw = wok ? (float) wifi::global_wifi_component->wifi_rssi() : NAN;
+          sw = isnan(rw) ? NAN : isnan(sw) ? rw : sw + 0.35f * (rw - sw);
+          sb = conn && !dm ? id(bt_sig).state : (dm ? 52.0f + 20.0f * sinf(t / 7000.0f) : NAN);
+          if (!isnan(sw)) pw = isnan(pw) ? sw : std::max(pw, sw);
+          if (!isnan(sb)) pb = isnan(pb) ? sb : std::max(pb, sb);
+          if (hn == 30) { memmove(hw, hw + 1, 29 * sizeof(float)); memmove(hb, hb + 1, 29 * sizeof(float)); hn = 29; }
+          hw[hn] = sw; hb[hn] = sb; hn++;
+        }
+        // bars glide to the value instead of jumping
+        const float k = 1 - expf(-(float) (t - tb) / 350.0f); tb = t;
+        gw = isnan(sw) ? NAN : isnan(gw) ? sw : gw + (sw - gw) * k;
+        gb = isnan(sb) ? NAN : isnan(gb) ? sb : gb + (sb - gb) * k;
+        const int qw = isnan(sw) ? -1 : sw >= ${spot_wifi_good} ? 2 : sw >= ${spot_wifi_ok} ? 1 : 0;
+        const int qb = isnan(sb) ? -1 : sb >= ${spot_bt_good} ? 2 : sb >= ${spot_bt_ok} ? 1 : 0;
+        auto row = [&](int y, bool wf, float val, float shown, float peak, const float *h, float lo, float hi,
+                       float goodv, int q, const char *unit, const char *none) {
+          auto fr = [&](float x) { return std::max(0.0f, std::min(1.0f, (x - lo) / (hi - lo))); };
+          // icon: Wi-Fi fan (lit arcs = quality) or the Bluetooth rune
+          if (wf) {
+            const int cx = 7, cy = y + 14;
+            it.filled_circle(cx, cy - 1, 1);
+            for (int a = 0; a < 3; a++) {
+              const float rr = 3.5f + a * 3.0f;
+              const bool lit = q >= 0 && (a < q + 1);
+              for (int d = -48; d <= 48; d += lit ? 6 : 16) {
+                const float an = (d - 90) * 0.0174533f;
+                it.draw_pixel_at(cx + (int) lroundf(cosf(an) * rr), cy - 1 + (int) lroundf(sinf(an) * rr));
+              }
+            }
+          } else {
+            it.image(0, y + 2, id(i_bt));
+          }
+          // value
+          char b[12];
+          if (isnan(val)) {
+            it.print(16, y + 5, id(f_small), none);
+            for (int x = 16; x < 128; x += 3) it.draw_pixel_at(x, y + 23);
+            return;
+          }
+          snprintf(b, sizeof b, "%.0f", val);
+          int x1, y1, wn, hh;
+          it.get_text_bounds(0, 0, b, id(f_big), TextAlign::TOP_LEFT, &x1, &y1, &wn, &hh);
+          it.print(16, y + 18, id(f_big), TextAlign::BASELINE_LEFT, b);
+          it.print(18 + wn, y + 18, id(f_small), TextAlign::BASELINE_LEFT, unit);
+          // 30 s trend
+          int px = -1, py = 0;
+          for (int i = 0; i < hn; i++) {
+            if (isnan(h[i])) { px = -1; continue; }
+            int x = 80 + i, yy = y + 14 - (int) (fr(h[i]) * 11 + 0.5f);
+            if (px >= 0) it.line(px, py, x, yy); else it.draw_pixel_at(x, yy);
+            px = x; py = yy;
+          }
+          // verdict mark: filled with a check = good, ring with a dash = ok, ring with a cross = weak
+          const int mx = 122, my = y + 8;
+          if (q == 2) {
+            it.filled_circle(mx, my, 5);
+            it.line(mx - 3, my, mx - 1, my + 2, COLOR_OFF); it.line(mx - 1, my + 2, mx + 3, my - 2, COLOR_OFF);
+          } else {
+            it.circle(mx, my, 5);
+            if (q == 1) it.horizontal_line(mx - 2, my, 5);
+            else { it.line(mx - 2, my - 2, mx + 2, my + 2); it.line(mx + 2, my - 2, mx - 2, my + 2); }
+          }
+          // bar with the "good" tick and the best value so far
+          const int bw = (int) (110 * fr(shown) + 0.5f);
+          it.rectangle(16, y + 20, 112, 5);
+          if (bw) it.filled_rectangle(17, y + 21, bw, 3);
+          const int gx = 17 + (int) (110 * fr(goodv));
+          it.vertical_line(gx, y + 19, 7, gx < 17 + bw ? COLOR_OFF : COLOR_ON);
+          it.draw_pixel_at(gx, y + 18);
+          if (!isnan(peak)) {
+            const int x = 17 + std::min(109, (int) (110 * fr(peak)));
+            it.vertical_line(x, y + 21, 3, x < 17 + bw ? COLOR_OFF : COLOR_ON);
+            it.draw_pixel_at(x - 1, y + 26); it.draw_pixel_at(x, y + 26); it.draw_pixel_at(x + 1, y + 26);
+          }
+        };
+        row(0, true, sw, gw, pw, hw, -90, -40, ${spot_wifi_good}, qw, "dBm", L("no Wi-Fi", "kein WLAN"));
+        row(26, false, sb, gb, pb, hb, 0, 100, ${spot_bt_good}, qb, "%",
+            bts == "Night mode" ? L("asleep (night)", "schläft (Nacht)") : L("waiting for SMA", "warte auf SMA"));
+        // one line of advice, the new one slides up over the old one
+        const char *m = qw < 0 ? L("No Wi-Fi", "Kein WLAN")
+            : qw == 2 && qb == 2 ? L("Good spot", "Guter Platz")
+            : qb < 0 ? (qw == 0 ? L("Closer to the Wi-Fi", "Näher ans WLAN") : L("Wi-Fi fine, BT asleep", "WLAN passt, BT schläft"))
+            : qw == 0 && qb == 0 ? L("Bad spot", "Schlechter Platz")
+            : qw == 0 ? L("Closer to the Wi-Fi", "Näher ans WLAN")
+            : qb == 0 ? L("Closer to the inverter", "Näher an den WR")
+            : L("Usable spot", "Brauchbarer Platz");
+        if (strcmp(m, msg1) != 0) { msg0 = msg1; msg1 = m; tc = t; }
+        const float e = ease((t - tc) / 350.0f);
+        it.start_clipping(display::Rect(0, 53, 128, 11));
+        it.print(64, 63 - (int) (11 * e), id(f_small), TextAlign::BASELINE_CENTER, msg0);
+        it.print(64, 74 - (int) (11 * e), id(f_small), TextAlign::BASELINE_CENTER, msg1);
+        it.end_clipping();
+        return;
+      }
+      was = false;
+
+      // Fireworks for a new record: 6.5 s over everything but the boot and the spot finder
+      if (!dm && id(party_kind) != 0 && t - id(party_ms) < 6500) { fw(t - id(party_ms), id(party_kind)); return; }
+
       // The two rare animations take the whole screen for their 5 minutes
       if (!dm && dp == schupfa::Phase::MORNING) { morning(0, t - p0); return; }
       if (!dm && dp == schupfa::Phase::EVENING) { moon(0, true); return; }
 
       // Pages change every ${page_seconds} s with a smooth slide
       const uint32_t PER = ${page_seconds} * 1000, TR = 450;
-      const int np = dm ? 6 : 3;
+      const int np = dm ? 8 : 4;
       const uint32_t ph = t % (PER * np);
       const int pg = ph / PER;
       const uint32_t in = ph % PER;
-      auto draw = [&](int p, int ox) {
+      auto draw = [&](int p, int ox, uint32_t a) {
         if (dm) {
-          switch (p) { case 0: live(ox); break; case 1: chart(ox); break; case 2: sys(ox); break;
-                       case 3: search(ox); break; case 4: morning(ox, in); break; default: moon(ox, true); }
+          switch (p) { case 0: live(ox); break; case 1: chart(ox); break; case 2: rec(ox, a); break;
+                       case 3: sys(ox); break; case 4: search(ox); break; case 5: morning(ox, in); break;
+                       case 6: moon(ox, true); break; default: if (ox == 0) fw(in % 7500, 1 + (int) (t / 240000) % 3); }
           return;
         }
         if (p == 0) { if (asleep) moon(ox, false); else if (conn) live(ox); else search(ox); }
         else if (p == 1) chart(ox);
+        else if (p == 2) rec(ox, a);
         else sys(ox);
       };
       if (in > PER - TR) {
         float f = (in - (PER - TR)) / (float) TR;
         f = f * f * (3 - 2 * f);
         int dx = (int) (f * 128);
-        draw(pg, -dx);
-        draw((pg + 1) % np, 128 - dx);
+        draw(pg, -dx, in);
+        draw((pg + 1) % np, 128 - dx, 0);
       } else {
-        draw(pg, 0);
+        draw(pg, 0, in);
       }

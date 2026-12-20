@@ -602,7 +602,7 @@ void ESP32_SMA_Inverter::btTask(void *pvParameters) {
 
         while (self->btConnected_ && !self->stop_task_) {
             // BT signal strength is diagnostics-only; no need to poll every 10 s
-            if (cycle_count % DIAG_EVERY == 0) {
+            if (cycle_count % DIAG_EVERY == 0 || self->fast_signal_) {
                 self->getBT_SignalStrength();
             }
 

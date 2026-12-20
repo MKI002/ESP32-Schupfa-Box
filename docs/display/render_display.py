@@ -104,9 +104,9 @@ class Display:
             min_x = g[3] if not has else min(min_x, xx + g[3]); xx += g[2]; has = True
         width = xx - min_x
         if align in ("tr", "br"): x = x - width - min_x
-        elif align in ("c", "tc"): x = x - (width + min_x) // 2
+        elif align in ("c", "tc", "bc"): x = x - (width + min_x) // 2
         if align == "c": y = y - f["height"] // 2
-        elif align in ("bl", "br"): y = y - f["baseline"]
+        elif align in ("bl", "br", "bc"): y = y - f["baseline"]
         for ch in s:
             g = f["g"].get(ord(ch))
             if g is None: self.rect(x, y, g0[2], f["height"]); x += g0[2]; continue

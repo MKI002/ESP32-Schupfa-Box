@@ -329,6 +329,9 @@ class ESP32_SMA_Inverter {
     BluetoothConnectionState getConnectionState() const { return connection_state_.load(); }
 
     void requestTimeSync()     { sync_time_requested_ = true; }
+    // schupfa-box: read the BT signal every cycle (~10 s) instead of every ~5 min,
+    // for the spot finder page
+    volatile bool fast_signal_ = false;
     void setSolarLocation(float latitude, float longitude);
 
     void initPcktID()              { setPcktID(1); }

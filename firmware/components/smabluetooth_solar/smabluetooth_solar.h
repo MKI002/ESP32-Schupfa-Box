@@ -110,6 +110,11 @@ class SmaBluetoothSolar : public PollingComponent {
     void trigger_time_sync() {
         if (smaInverter) smaInverter->requestTimeSync();
     }
+    // schupfa-box: BT signal every cycle while the spot finder page is on
+    void set_fast_signal(bool f) {
+        fast_signal_ = f;
+        if (smaInverter) smaInverter->fast_signal_ = f;
+    }
 
     void set_inverter_time_sensor(text_sensor::TextSensor *s)     { inverter_time_sensor_ = s; }
     void set_bluetooth_connection_status_sensor(text_sensor::TextSensor *s) { bluetooth_connection_status_sensor_ = s; }
@@ -201,6 +206,7 @@ class SmaBluetoothSolar : public PollingComponent {
 
   private:
     ESP32_SMA_Inverter *smaInverter{nullptr};
+    bool fast_signal_{false};
     SmaInverterState    inverterState{SmaInverterState::Off};
     uint32_t            errorRetryTime_{0};
     uint32_t            nextNightModeStatusLogTime_{0};

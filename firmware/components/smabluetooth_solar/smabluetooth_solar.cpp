@@ -253,6 +253,7 @@ void SmaBluetoothSolar::loop() {
 
 void SmaBluetoothSolar::update() {
     if (smaInverter == nullptr) return;
+    smaInverter->fast_signal_ = fast_signal_;  // survives a restart of the inverter object
 
     InverterData inverter_data;
     DisplayData display_data;
