@@ -26,6 +26,9 @@ substitutions:
   idle_minutes: "20"
   # Seconds each display page stays before the next one slides in
   page_seconds: "30"
+  # Same for the "Display demo" switch (the morning greeting and the fireworks
+  # still play to their end, 8 s and 7.5 s)
+  demo_page_seconds: "5"
   # Spot finder page: limits for "good" and "ok" (Wi-Fi in dBm, Bluetooth in % as
   # the inverter reports it); below "ok" counts as weak
   spot_wifi_good: "-67"
@@ -1164,12 +1167,22 @@ display:
       if (!dm && dp == schupfa::Phase::MORNING) { morning(0, t - p0); return; }
       if (!dm && dp == schupfa::Phase::EVENING) { moon(0, true); return; }
 
-      // Pages change every ${page_seconds} s with a smooth slide
-      const uint32_t PER = ${page_seconds} * 1000, TR = 450;
+      // Pages change every ${page_seconds} s (demo: ${demo_page_seconds} s) with a smooth slide
+      const uint32_t TR = 450;
       const int np = dm ? 8 : 4;
-      const uint32_t ph = t % (PER * np);
-      const int pg = ph / PER;
-      const uint32_t in = ph % PER;
+      auto per = [&](int p) -> uint32_t {
+        if (!dm) return ${page_seconds} * 1000;
+        if (p == 5) return 8000;  // morning greeting runs to its end
+        if (p == 7) return 7500;  // fireworks too
+        return ${demo_page_seconds} * 1000;
+      };
+      // Demo switched on or off: start clean at the first page, never mid-slide
+      static bool pdm = false;
+      static int pg = 0;
+      static uint32_t ps = 0;
+      if (dm != pdm) { pdm = dm; pg = 0; ps = t; }
+      while (t - ps >= per(pg)) { ps += per(pg); pg = (pg + 1) % np; }
+      const uint32_t in = t - ps, PER = per(pg);
       auto draw = [&](int p, int ox, uint32_t a) {
         if (dm) {
           switch (p) { case 0: live(ox); break; case 1: chart(ox); break; case 2: rec(ox, a); break;
