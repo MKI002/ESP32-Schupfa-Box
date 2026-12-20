@@ -50,7 +50,7 @@ class Finder:
                 return
             wu = d.width("f_small", unit)
             d.text(124, y, "f_small", unit, "br")
-            d.text(122 - wu, y, "f_mid", "%.0f" % val, "br")
+            d.text(120 - wu, y, "f_mid", "%.0f" % val, "br")
             if not self.ok[n] and shown >= goodv + hyst: self.ok[n] = True; self.pop[n] = t
             elif self.ok[n] and shown < goodv - hyst: self.ok[n] = False
             bw = int(118 * fr(shown) + 0.5); fx = 5 + bw

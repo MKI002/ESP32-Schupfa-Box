@@ -331,8 +331,11 @@ def frame(d, t, st):
         want = 12 + int(rnd(ns, 0) * 4.99)
         i = 1
         while len(sx) < want and i < 300:
-            x, y = 4 + int(rnd(ns, 2 * i) * 120), 4 + int(rnd(ns, 2 * i + 1) * 56)
-            bad = (x < 38 and 12 < y < 48) or (22 < x < 48 and y < 27) or (x > 43 and 3 < y < 47)
+            x, y = 2 + int(rnd(ns, 2 * i) * 124), 2 + int(rnd(ns, 2 * i + 1) * 60)
+            m = 3 if rnd(ns, 500 + len(sx)) * 2.99 < 1 else 6; e = m - 3   # dot 3 px, rays 6 px
+            bad = ((x - 18) ** 2 + (y - 30) ** 2 < (13 + m) ** 2 or (26 - e < x < 45 + e and y < 26 + e)
+                   or (48 - m < x < 118 + m and 10 - m < y < 23 + m) or (x > 48 - m and 32 - m < y < 42 + m)
+                   or (m == 6 and (x < 5 or x > 122 or y < 5 or y > 58)))
             for j in range(len(sx)):
                 if bad: break
                 bad = abs(sx[j] - x) + abs(sy[j] - y) < 10
@@ -445,10 +448,12 @@ def frame(d, t, st):
             def yat(pk, x):
                 sp = X0 + 30 + int(rnd(ys, 100 + pk) * 50)
                 dk = pk * PASS - kick
-                h = (5 + rnd(ys, 200 + pk) * 2) * (1.25 if kick and 0 <= dk < PASS else 1.0)
+                h = 8.0 if kick and 0 <= dk < PASS else 6 + rnd(ys, 200 + pk) * 1.5
+                sd = h * 0.625
                 dd = x - sp
-                return (MY - 1 if -7 <= dd <= -5 else MY + 1 if dd == 0 else MY - lr(h * 0.5) if dd == 1 else MY - lr(h) if dd == 2
-                        else MY + lr(h * 0.25) if dd == 3 else MY + lr(h * 0.5) if dd == 4 else MY)
+                return (MY - 1 if -8 <= dd <= -6 else MY + 1 if dd == 0 else MY - lr(h * 0.5) if dd == 1 else MY - lr(h) if dd == 2
+                        else MY + lr(sd * 0.6) if dd == 3 else MY + lr(sd) if dd == 4 else MY + lr(sd * 0.3) if dd == 5
+                        else MY - 1 if dd in (10, 14) else MY - 2 if 11 <= dd <= 13 else MY)
             px_, py_ = -1, 0
             for x in range(X0, X1 + 1):
                 if hx < x <= hx + 4: px_ = -1; continue
@@ -461,7 +466,7 @@ def frame(d, t, st):
         e = 1 - (1 - max(0.0, min(1.0, (a - 150) / 900.0))) ** 3
         w1, w2 = d.width("f_mid", L("WiFi", "WLAN")), d.width("f_mid", "BT")
         wn, wu = d.width("f_mid", "-88"), d.width("f_small", "dBm")
-        bx0, bx1 = 3 + max(w1, w2) + 6, 124 - wn - 2 - wu - 6
+        bx0, bx1 = 3 + max(w1, w2) + 6, 124 - wn - 4 - wu - 6
         def row(by, lab, val, lo, hi, unit, none):
             d.text(ox + 3, by, "f_mid", lab, "bl")
             if math.isnan(val): d.text(ox + bx0, by, "f_small", none, "bl"); return
@@ -471,7 +476,7 @@ def frame(d, t, st):
             if fw_ > 0: d.frect(ox + bx0 + 2, by - 6, fw_, 3)
             uw = d.width("f_small", unit)
             d.text(ox + 124, by, "f_small", unit, "br")
-            d.text(ox + 122 - uw, by, "f_mid", "%.0f" % (lo + (val - lo) * e), "br")
+            d.text(ox + 120 - uw, by, "f_mid", "%.0f" % (lo + (val - lo) * e), "br")
         row(33, L("WiFi", "WLAN"), r, -90, -40, "dBm", L("searching", "suche"))
         row(48, "BT", q, 0, 100, "%", (bts or "--")[:14])
         up = 274200 if dm else st.get("up", 274200)
